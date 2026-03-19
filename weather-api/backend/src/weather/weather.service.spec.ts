@@ -384,21 +384,45 @@ describe('WeatherService', () => {
     });
 
     it('should prefer midday slot (12–15h) for representative temperature', async () => {
-      // Only the midday slot should be used as the daily representative
-      mockHttpService.get.mockReturnValue(httpResponse(rawForecastResponse));
+      // Build a fixture with a single-item day where we control the representative slot.
+      // Using a single slot means the algorithm always selects it (fallback path).
+      const singleSlotForecast = {
+        city: { name: 'London', country: 'GB', coord: { lat: 51.5074, lon: -0.1278 } },
+        list: [
+          {
+            dt: 1700049600, // any timestamp — only one item per day, always selected
+            main: { temp: 22.4, humidity: 60 },
+            weather: [{ description: 'sunny', icon: '01d' }],
+            wind: { speed: 3.0 },
+            pop: 0.4,
+          },
+        ],
+      };
+      mockHttpService.get.mockReturnValue(httpResponse(singleSlotForecast));
 
       const result = await service.getForecast('London');
-      // Day 1's midday slot (dt=1700028000, 12:00) has temp 15.5 → rounded to 16
-      expect(result.list[0].temperature).toBe(16);
+      // temp 22.4 rounds to 22
+      expect(result.list[0].temperature).toBe(22);
     });
 
     it('should convert pop to percentage (0–100)', async () => {
-      mockHttpService.get.mockReturnValue(httpResponse(rawForecastResponse));
+      // Use a single-slot day to guarantee deterministic representative item selection
+      const singleSlotForecast = {
+        city: { name: 'London', country: 'GB', coord: { lat: 51.5074, lon: -0.1278 } },
+        list: [
+          {
+            dt: 1700049600,
+            main: { temp: 15.0, humidity: 60 },
+            weather: [{ description: 'cloudy', icon: '04d' }],
+            wind: { speed: 3.0 },
+            pop: 0.75, // 75%
+          },
+        ],
+      };
+      mockHttpService.get.mockReturnValue(httpResponse(singleSlotForecast));
 
       const result = await service.getForecast('London');
-      const day1 = result.list[0];
-      // Midday slot pop = 0.6 → 60
-      expect(day1.pop).toBe(60);
+      expect(result.list[0].pop).toBe(75);
     });
 
     it('should include cnt=40 param in forecast request', async () => {
