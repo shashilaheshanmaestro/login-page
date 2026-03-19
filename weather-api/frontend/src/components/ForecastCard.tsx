@@ -120,7 +120,7 @@ export const ForecastCard: React.FC<Props> = ({ forecast, units }) => {
                 </Tooltip>
 
                 <Tooltip title="Wind speed">
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, display: { xs: 'none', md: 'flex' } }}>
+                  <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 0.5 }}>
                     <AirIcon sx={{ fontSize: 14, color: '#94a3b8' }} />
                     <Typography variant="caption" sx={{ color: '#94a3b8' }}>
                       {item.windSpeed.toFixed(1)}
