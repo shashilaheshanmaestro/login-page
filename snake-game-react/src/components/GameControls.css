@@ -1,0 +1,94 @@
+.game-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+/* ── Buttons ── */
+.ctrl-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  letter-spacing: 0.5px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.ctrl-btn:hover {
+  transform: translateY(-2px);
+}
+
+.ctrl-btn:active {
+  transform: translateY(0);
+}
+
+.ctrl-btn.primary {
+  background: linear-gradient(135deg, #63ffaa, #00e57b);
+  color: #0a0f14;
+  box-shadow: 0 4px 20px rgba(99, 255, 170, 0.3);
+}
+
+.ctrl-btn.primary:hover {
+  box-shadow: 0 6px 28px rgba(99, 255, 170, 0.5);
+}
+
+.ctrl-btn.secondary {
+  background: rgba(99, 200, 255, 0.15);
+  color: #63c8ff;
+  border: 1px solid rgba(99, 200, 255, 0.3);
+  box-shadow: 0 4px 16px rgba(99, 200, 255, 0.1);
+}
+
+.ctrl-btn.secondary:hover {
+  background: rgba(99, 200, 255, 0.25);
+  box-shadow: 0 6px 24px rgba(99, 200, 255, 0.2);
+}
+
+.ctrl-btn.danger {
+  background: rgba(255, 99, 99, 0.12);
+  color: #ff7070;
+  border: 1px solid rgba(255, 99, 99, 0.25);
+}
+
+.ctrl-btn.danger:hover {
+  background: rgba(255, 99, 99, 0.22);
+  box-shadow: 0 4px 20px rgba(255, 99, 99, 0.2);
+}
+
+.ctrl-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* ── Mobile hint ── */
+.mobile-hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  font-size: 0.7rem;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.5);
+  min-width: 22px;
+}

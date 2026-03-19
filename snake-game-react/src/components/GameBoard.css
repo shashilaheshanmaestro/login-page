@@ -1,0 +1,185 @@
+/* ── Board wrapper ── */
+.game-board-wrapper {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 2px rgba(99, 255, 170, 0.4),
+    0 0 40px rgba(99, 255, 170, 0.15),
+    0 20px 60px rgba(0, 0, 0, 0.6);
+  background: #0a0f14;
+  flex-shrink: 0;
+}
+
+/* ── Grid lines ── */
+.grid-svg {
+  pointer-events: none;
+  z-index: 0;
+}
+
+.grid-line {
+  stroke: rgba(255, 255, 255, 0.03);
+  stroke-width: 0.5;
+}
+
+/* ── Game board ── */
+.game-board {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Base cell ── */
+.cell {
+  position: absolute;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+/* ── Snake head ── */
+.snake-head {
+  background: linear-gradient(135deg, #63ffaa, #00e57b);
+  box-shadow:
+    0 0 10px rgba(99, 255, 170, 0.8),
+    0 0 20px rgba(99, 255, 170, 0.4);
+  border-radius: 6px 6px 2px 2px;
+  z-index: 3;
+  transition: left 80ms linear, top 80ms linear;
+}
+
+/* eyes on the head */
+.snake-head::before,
+.snake-head::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: #0a0f14;
+  border-radius: 50%;
+  top: 5px;
+}
+
+.snake-head::before {
+  left: 4px;
+}
+
+.snake-head::after {
+  right: 4px;
+}
+
+/* ── Snake body ── */
+.snake-body {
+  background: linear-gradient(135deg, #2ecc71, #27ae60);
+  box-shadow: 0 0 6px rgba(46, 204, 113, 0.4);
+  z-index: 2;
+  margin: 1px;
+  transition: left 80ms linear, top 80ms linear;
+}
+
+/* ── Snake tail ── */
+.snake-tail {
+  background: linear-gradient(135deg, #1a8a48, #145e31);
+  box-shadow: 0 0 4px rgba(26, 138, 72, 0.3);
+  border-radius: 2px;
+  z-index: 1;
+}
+
+/* ── Food ── */
+.food {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  z-index: 2;
+  animation: foodPulse 1s ease-in-out infinite;
+}
+
+.food-inner {
+  width: 72%;
+  height: 72%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff6b6b, #e53935);
+  box-shadow:
+    0 0 8px rgba(255, 107, 107, 0.9),
+    0 0 20px rgba(229, 57, 53, 0.5);
+}
+
+@keyframes foodPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+/* ── Overlay ── */
+.board-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 15, 20, 0.88);
+  backdrop-filter: blur(4px);
+  z-index: 10;
+  border-radius: 12px;
+}
+
+.overlay-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  animation: overlayFadeIn 0.3s ease;
+}
+
+@keyframes overlayFadeIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.overlay-icon {
+  font-size: 3rem;
+  line-height: 1;
+}
+
+.overlay-title {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #63ffaa;
+  text-shadow: 0 0 20px rgba(99, 255, 170, 0.6);
+  letter-spacing: 2px;
+}
+
+.overlay-subtitle {
+  margin: 0;
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.overlay-btn {
+  margin-top: 8px;
+  padding: 12px 36px;
+  background: linear-gradient(135deg, #63ffaa, #00e57b);
+  color: #0a0f14;
+  border: none;
+  border-radius: 30px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 1px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 0 20px rgba(99, 255, 170, 0.4);
+}
+
+.overlay-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 30px rgba(99, 255, 170, 0.7);
+}
+
+.overlay-btn:active {
+  transform: scale(0.97);
+}
+
+.overlay-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.3);
+}
