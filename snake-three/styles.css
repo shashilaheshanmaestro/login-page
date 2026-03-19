@@ -114,10 +114,17 @@ body {
   user-select: none;
 }
 
-.cell:hover:not(.taken) {
+.cell:hover:not(.taken),
+.cell:focus-visible:not(.taken) {
   background: #252540;
   border-color: #4a4a70;
   transform: scale(1.04);
+  outline: none;
+}
+
+.cell:focus-visible {
+  outline: 2px solid #7c6aff;
+  outline-offset: 2px;
 }
 
 .cell.x {
@@ -145,9 +152,10 @@ body {
   100% { transform: scale(1); }
 }
 
-/* Mark pop-in animation */
+/* Mark pop-in animation — uses will-change to avoid compositing conflicts */
 .cell.pop {
-  animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: popIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  will-change: transform;
 }
 
 @keyframes popIn {

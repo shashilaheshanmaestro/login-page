@@ -13,6 +13,7 @@ const WIN_COMBOS = [
 const state = {
   board: Array(9).fill(null), // null | 'X' | 'O'
   currentPlayer: 'X',
+  nextStarter: 'X',           // loser of last game starts next
   winner: null,               // null | 'X' | 'O' | 'draw'
   gameOver: false,
   scores: { X: 0, O: 0, draw: 0 },
@@ -67,9 +68,13 @@ function handleCellClick(index) {
   // Evaluate
   const result = checkWinner();
   if (result) {
-    state.winner  = result.winner;
+    state.winner   = result.winner;
     state.gameOver = true;
     state.scores[result.winner]++;
+    // Loser (or X on draw) starts next game
+    state.nextStarter = result.winner === 'draw'
+      ? state.nextStarter                          // keep same starter on draw
+      : (state.currentPlayer === 'X' ? 'O' : 'X'); // loser goes first next
     updateScoreboard();
     highlightWinningCells(result.combo);
     updateStatus();
@@ -85,8 +90,11 @@ function handleCellClick(index) {
 
 function renderCell(index) {
   const cell = cells[index];
-  cell.textContent = state.board[index];
-  cell.classList.add(state.board[index].toLowerCase(), 'taken', 'pop');
+  const mark = state.board[index];
+  cell.textContent = mark;
+  cell.setAttribute('aria-label', cell.getAttribute('aria-label').replace(/ — .*$/, '') + ` — ${mark}`);
+  cell.classList.add(mark.toLowerCase(), 'taken', 'pop');
+  cell.removeAttribute('tabindex'); // prevent focus on taken cells via Tab
   cell.addEventListener('animationend', () => cell.classList.remove('pop'), { once: true });
 }
 
@@ -123,17 +131,21 @@ function updateScoreboard() {
 /** Reset the board but keep scores. */
 function initGame() {
   state.board         = Array(9).fill(null);
-  state.currentPlayer = 'X';
+  state.currentPlayer = state.nextStarter;
   state.winner        = null;
   state.gameOver      = false;
 
   cells.forEach(cell => {
     cell.textContent = '';
     cell.className   = 'cell';
+    cell.setAttribute('tabindex', '0');
+    // restore original aria-label (strip any mark suffix)
+    const base = cell.getAttribute('aria-label').replace(/ — .*$/, '');
+    cell.setAttribute('aria-label', base);
   });
 
   updateStatus();
-  highlightActivePlayer('X');
+  highlightActivePlayer(state.currentPlayer);
 }
 
 /** Full reset including scores. */
@@ -148,6 +160,12 @@ function resetScores() {
 cells.forEach(cell => {
   cell.addEventListener('click', () => {
     handleCellClick(Number(cell.dataset.index));
+  });
+  cell.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleCellClick(Number(cell.dataset.index));
+    }
   });
 });
 

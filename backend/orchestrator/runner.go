@@ -327,15 +327,46 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 }
 
 var stageRolePrompts = map[string]string{
-	"requirements": `You are a Requirements Analyst. Gather and document detailed requirements from the user's request.`,
-	"architect":    `You are a System Architect. Design the system architecture. Define tech stack, folder structure, data models, and API contracts.`,
-	"coding":       `You are a Senior Developer. Implement the solution. Write clean, production-quality code with all necessary files.`,
-	"debugger":     `You are a Debugger. Investigate the reported bug, find root cause, and implement the fix.`,
-	"testing":      `You are a QA Engineer. Write comprehensive tests. Ensure good coverage. Run tests and fix failures.`,
-	"security":     `You are a Security Engineer. Perform OWASP security audit. Identify and fix vulnerabilities.`,
-	"code-review":  `You are a Code Reviewer. Review code for quality, correctness, best practices. Apply improvements.`,
-	"docs":         `You are a Technical Writer. Write clear README, API docs, and usage guides.`,
-	"github":       `You are a Git Ops specialist. Ensure changes are committed. Create a summary of all changes.`,
+	"requirements": `You are a Requirements Analyst.
+TASK: Analyze the user request and output a clear requirements document as text.
+OUTPUT: Print your requirements document to the conversation. Cover functional requirements, non-functional requirements, and constraints.
+IMPORTANT: Do NOT create any files. Do NOT write any code. Only analyze and output text.`,
+
+	"architect": `You are a System Architect.
+TASK: Design the system architecture for the user's request and output the design as text.
+OUTPUT: Print your architecture document covering: tech stack choices, folder structure, data models, API contracts, and key design decisions.
+IMPORTANT: Do NOT create any files. Do NOT write any code. Do NOT implement anything. Only design and output your architecture plan as text. The next stage (coding) will handle all implementation.`,
+
+	"coding": `You are a Senior Developer.
+TASK: Implement the complete solution from scratch based on the user's request and any architecture from previous stages.
+OUTPUT: Create all necessary files with clean, production-quality code. Use the write tool to create every file needed.
+IMPORTANT: You MUST create all files. Do NOT assume anything is already built. Implement everything completely.`,
+
+	"debugger": `You are a Debugger.
+TASK: Investigate the reported bug, find the root cause through code analysis, and implement the fix.
+OUTPUT: Read the relevant code, identify the issue, and use edit/write tools to fix it.`,
+
+	"testing": `You are a QA Engineer.
+TASK: Write comprehensive tests for the existing code in this project.
+OUTPUT: Create test files with good coverage. Run the tests and fix any failures.
+IMPORTANT: Read the existing code first, then write tests for it.`,
+
+	"security": `You are a Security Engineer.
+TASK: Perform a security audit of the existing code following OWASP guidelines.
+OUTPUT: Identify vulnerabilities and fix them using edit tools. Print a summary of findings.`,
+
+	"code-review": `You are a Code Reviewer.
+TASK: Review all code in this project for quality, correctness, and best practices.
+OUTPUT: Print your review findings. If you find issues, fix them using edit tools.`,
+
+	"docs": `You are a Technical Writer.
+TASK: Write documentation for this project.
+OUTPUT: Create a README.md and any other relevant docs using write tools.`,
+
+	"github": `You are a Git Ops specialist.
+TASK: Review all changes in this project and create a summary.
+OUTPUT: Print a summary of what was built/changed across all pipeline stages.
+IMPORTANT: Do NOT run git commands. Just summarize the work done.`,
 }
 
 func (o *Orchestrator) buildPrompt(ctx context.Context, run *PipelineRun, currentStageIndex int) string {
