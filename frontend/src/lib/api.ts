@@ -28,6 +28,7 @@ export async function startPipeline(data: {
   query: string
   projectDir: string
   forcePipeline?: string | null
+  customStages?: string[]
 }): Promise<StartPipelineResponse> {
   return fetchJSON('/pipeline/start', { method: 'POST', body: JSON.stringify(data) })
 }

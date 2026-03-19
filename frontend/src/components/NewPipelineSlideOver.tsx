@@ -19,6 +19,7 @@ export default function NewPipelineSlideOver({
   const [projectDir, setProjectDir] = useState('')
   const [query, setQuery] = useState('')
   const [classified, setClassified] = useState<ClassifyResult | null>(null)
+  const [enabledStages, setEnabledStages] = useState<Record<string, boolean>>({})
 
   const { data: customersData } = useQuery({
     queryKey: ['customers'],
@@ -27,18 +28,33 @@ export default function NewPipelineSlideOver({
 
   const classifyMutation = useMutation({
     mutationFn: () => classifyQuery(query),
-    onSuccess: (data) => setClassified(data),
+    onSuccess: (data) => {
+      setClassified(data)
+      // Initialize enabled stages from classification
+      const enabled: Record<string, boolean> = {}
+      data.stages.forEach((s) => { enabled[s.agentId] = s.enabled })
+      setEnabledStages(enabled)
+    },
     onError: (err: Error) => toast.error(err.message),
   })
 
+  const toggleStage = (agentId: string) => {
+    setEnabledStages((prev) => ({ ...prev, [agentId]: !prev[agentId] }))
+  }
+
   const startMutation = useMutation({
-    mutationFn: () =>
-      startPipeline({
+    mutationFn: () => {
+      const selectedStages = classified?.stages
+        .filter((s) => enabledStages[s.agentId])
+        .map((s) => s.agentId) ?? []
+      return startPipeline({
         customerId,
         query,
         projectDir,
         forcePipeline: classified?.pipeline,
-      }),
+        customStages: selectedStages.length < (classified?.stages.length ?? 0) ? selectedStages : undefined,
+      })
+    },
     onSuccess: (data) => {
       onClose()
       navigate(`/pipeline/${data.correlationId}`)

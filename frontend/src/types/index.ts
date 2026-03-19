@@ -73,7 +73,7 @@ export interface ClassifyResult {
   pipeline: string
   confidence: number
   reason: string
-  stages: { name: string; agentId: string }[]
+  stages: { name: string; agentId: string; enabled: boolean }[]
 }
 
 export interface AgentDef {

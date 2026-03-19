@@ -89,7 +89,7 @@ func (h *PipelineHandler) Start(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Start the pipeline
-	if err := h.orch.StartPipeline(r.Context(), req.CustomerID, customer.Tier, correlationID, classResult.Pipeline, req.ProjectDir); err != nil {
+	if err := h.orch.StartPipeline(r.Context(), req.CustomerID, customer.Tier, correlationID, classResult.Pipeline, req.ProjectDir, req.CustomStages); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
@@ -271,11 +271,25 @@ func (h *PipelineHandler) Classify(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tmpl := pipelines.GetTemplate(result.Pipeline)
-	stages := make([]map[string]string, len(tmpl.Stages))
+
+	// If LLM returned recommended stages, use those; otherwise use all template stages
+	recommendedSet := make(map[string]bool)
+	if len(result.Stages) > 0 {
+		for _, s := range result.Stages {
+			recommendedSet[s] = true
+		}
+	}
+
+	stages := make([]map[string]interface{}, len(tmpl.Stages))
 	for i, s := range tmpl.Stages {
-		stages[i] = map[string]string{
+		enabled := true
+		if len(recommendedSet) > 0 {
+			enabled = recommendedSet[s.AgentID]
+		}
+		stages[i] = map[string]interface{}{
 			"name":    s.Name,
 			"agentId": s.AgentID,
+			"enabled": enabled,
 		}
 	}
 

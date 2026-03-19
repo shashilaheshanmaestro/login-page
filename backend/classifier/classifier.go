@@ -14,9 +14,10 @@ import (
 )
 
 type ClassifyResult struct {
-	Pipeline   string  `json:"pipeline"`
-	Confidence float64 `json:"confidence"`
-	Reason     string  `json:"reason"`
+	Pipeline   string   `json:"pipeline"`
+	Confidence float64  `json:"confidence"`
+	Reason     string   `json:"reason"`
+	Stages     []string `json:"stages,omitempty"` // recommended stages (agent IDs)
 }
 
 type Classifier struct {
@@ -28,26 +29,26 @@ func New(apiKey string) *Classifier {
 }
 
 func (c *Classifier) Classify(ctx context.Context, query string) (*ClassifyResult, error) {
-	// First try keyword matching as fast path
-	if result := c.keywordMatch(query); result != nil && result.Confidence >= 0.8 {
-		return result, nil
+	// Always prefer LLM for accurate classification
+	if c.apiKey != "" {
+		result, err := c.llmClassify(ctx, query)
+		if err == nil {
+			return result, nil
+		}
+		// LLM failed, fall through to keyword
 	}
 
-	// Use OpenAI API for classification
-	result, err := c.llmClassify(ctx, query)
-	if err != nil {
-		// Fallback: try keyword match even with lower confidence
-		if kw := c.keywordMatch(query); kw != nil {
-			return kw, nil
-		}
-		// Ultimate fallback
-		return &ClassifyResult{
-			Pipeline:   "feature",
-			Confidence: 0.3,
-			Reason:     "Fallback classification — LLM unavailable",
-		}, nil
+	// Keyword fallback
+	if kw := c.keywordMatch(query); kw != nil {
+		return kw, nil
 	}
-	return result, nil
+
+	// Ultimate fallback
+	return &ClassifyResult{
+		Pipeline:   "feature",
+		Confidence: 0.3,
+		Reason:     "Default fallback",
+	}, nil
 }
 
 func (c *Classifier) keywordMatch(query string) *ClassifyResult {
@@ -99,11 +100,21 @@ func (c *Classifier) llmClassify(ctx context.Context, query string) (*ClassifyRe
 			id, strings.Join(tmpl.TriggerKeywords, ", "), strings.Join(stages, " → "))
 	}
 
-	systemPrompt := `You are a pipeline classifier. Given a user query, classify it into one of these pipelines:
+	systemPrompt := `You are a pipeline classifier for an AI coding platform. Given a user query, classify it into one of these pipelines:
 
 ` + pipelineList + `
 
-Respond with ONLY a JSON object: {"pipeline": "<id>", "confidence": <0.0-1.0>, "reason": "<short reason>"}`
+Rules:
+- "build", "create", "implement" queries → "feature" pipeline
+- "from scratch", "greenfield", "new project", "prd" → "full-build" pipeline
+- "bug", "fix", "crash", "error" → "bug-fix" pipeline
+- "review", "check" → "code-review-only" pipeline
+- "docs", "readme" → "documentation" pipeline
+- "security", "audit" → "security-audit" pipeline
+- Pay attention to NEGATIONS: if user says "no tests", "no QA", "no github", those stages should be excluded
+- Return recommended stages to INCLUDE based on the user's intent
+
+Respond with ONLY a JSON object: {"pipeline": "<id>", "confidence": <0.0-1.0>, "reason": "<short reason>", "stages": ["agentId1", "agentId2"]}`
 
 	body, _ := json.Marshal(map[string]interface{}{
 		"model":      "gpt-4o-mini",
