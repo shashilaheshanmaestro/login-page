@@ -507,7 +507,6 @@ describe('useSnakeGame', () => {
       startGame(result);
 
       // Eat 10 foods at level 1 → 100 pts → level 2
-      let score = 0;
       for (let i = 0; i < 10; i++) {
         const nextX = result.current.snake[0].x + 1;
         const nextY = result.current.snake[0].y;

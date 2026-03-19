@@ -56,7 +56,7 @@ function Overlay({ status, onStart, onResume }) {
     <div className="board-overlay">
       {status === GAME_STATUS.IDLE && (
         <div className="overlay-content">
-          <div className="overlay-icon">🐍</div>
+          <div className="overlay-icon" aria-hidden="true">🐍</div>
           <h2 className="overlay-title">Snake</h2>
           <p className="overlay-subtitle">Use arrow keys or WASD to move</p>
           <button className="overlay-btn" onClick={onStart}>
@@ -67,7 +67,7 @@ function Overlay({ status, onStart, onResume }) {
       )}
       {status === GAME_STATUS.PAUSED && (
         <div className="overlay-content">
-          <div className="overlay-icon">⏸</div>
+          <div className="overlay-icon" aria-hidden="true">⏸</div>
           <h2 className="overlay-title">Paused</h2>
           <button className="overlay-btn" onClick={onResume}>
             Resume
@@ -77,7 +77,7 @@ function Overlay({ status, onStart, onResume }) {
       )}
       {status === GAME_STATUS.GAME_OVER && (
         <div className="overlay-content">
-          <div className="overlay-icon">💀</div>
+          <div className="overlay-icon" aria-hidden="true">💀</div>
           <h2 className="overlay-title">Game Over</h2>
           <button className="overlay-btn" onClick={onStart}>
             Play Again
@@ -134,7 +134,7 @@ export default function GameBoard({ snake, food, status, onStart, onPause }) {
       <div className="game-board" style={{ width: BOARD_SIZE, height: BOARD_SIZE }}>
         {snake.map((segment, index) => (
           <SnakeSegment
-            key={`${segment.x}-${segment.y}-${index}`}
+            key={index}
             segment={segment}
             index={index}
             snake={snake}

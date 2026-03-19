@@ -40,8 +40,6 @@ function getInitialState() {
 
 export function useSnakeGame() {
   const [state, setState] = useState(getInitialState);
-  const stateRef = useRef(state);
-  stateRef.current = state;
 
   const gameLoopRef = useRef(null);
 

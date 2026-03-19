@@ -13,21 +13,21 @@ export default function GameControls({ status, onStart, onPause, onReset }) {
       {/* Primary action */}
       {(isIdle || isGameOver) && (
         <button className="ctrl-btn primary" onClick={onStart}>
-          <span className="ctrl-icon">▶</span>
+          <span className="ctrl-icon" aria-hidden="true">▶</span>
           {isGameOver ? 'Play Again' : 'Start'}
         </button>
       )}
 
       {isRunning && (
         <button className="ctrl-btn secondary" onClick={onPause}>
-          <span className="ctrl-icon">⏸</span>
+          <span className="ctrl-icon" aria-hidden="true">⏸</span>
           Pause
         </button>
       )}
 
       {isPaused && (
         <button className="ctrl-btn primary" onClick={onPause}>
-          <span className="ctrl-icon">▶</span>
+          <span className="ctrl-icon" aria-hidden="true">▶</span>
           Resume
         </button>
       )}
@@ -35,7 +35,7 @@ export default function GameControls({ status, onStart, onPause, onReset }) {
       {/* Reset always visible when not idle */}
       {!isIdle && (
         <button className="ctrl-btn danger" onClick={onReset}>
-          <span className="ctrl-icon">↺</span>
+          <span className="ctrl-icon" aria-hidden="true">↺</span>
           Reset
         </button>
       )}
