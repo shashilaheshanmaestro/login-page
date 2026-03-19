@@ -17,6 +17,10 @@ type Config struct {
 	OpenAIKey   string
 	GithubPAT   string
 
+	SlackBotToken     string
+	SlackSigningSecret string
+	DefaultProjectDir string
+
 	VIPConcurrency int
 	PROConcurrency int
 
@@ -47,6 +51,10 @@ func Load() *Config {
 		EventBatchFlushMs:   getEnvInt("EVENT_BATCH_FLUSH_MS", 100),
 
 		OpenCodeConfigPath: getEnv("OPENCODE_CONFIG_PATH", "~/.config/opencode/opencode.json"),
+
+		SlackBotToken:      getEnv("SLACK_BOT_TOKEN", ""),
+		SlackSigningSecret: getEnv("SLACK_SIGNING_SECRET", ""),
+		DefaultProjectDir:  getEnv("DEFAULT_PROJECT_DIR", "/Users/heshan/Desktop/projects"),
 	}
 }
 

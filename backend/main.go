@@ -69,6 +69,11 @@ func main() {
 	api.HandleFunc("/customers", customerHandler.Create).Methods("POST")
 	api.HandleFunc("/customers/get", customerHandler.Get).Methods("GET")
 
+	// Slack integration
+	slackHandler := handlers.NewSlackHandler(orch, cls, repo, cfg.SlackSigningSecret, cfg.SlackBotToken, cfg.DefaultProjectDir)
+	api.HandleFunc("/slack/events", slackHandler.Events).Methods("POST")
+	api.HandleFunc("/slack/command", slackHandler.Command).Methods("POST")
+
 	// Health
 	api.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
