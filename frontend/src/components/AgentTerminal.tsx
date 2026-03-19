@@ -1,116 +1,292 @@
-import { useEffect, useRef } from 'react'
-import { Terminal } from '@xterm/xterm'
-import { FitAddon } from '@xterm/addon-fit'
+import { useEffect, useRef, useMemo } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
+import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import {
+  Wrench,
+  Cpu,
+  CheckCircle2,
+  XCircle,
+  Loader2,
+  FileCode,
+  Terminal,
+  Hash,
+} from 'lucide-react'
 import type { PipelineEvent } from '../types'
 
 export default function AgentTerminal({
   events,
-  isActive,
+  stageIndex,
 }: {
   events: PipelineEvent[]
-  isActive: boolean
+  stageIndex: number
 }) {
+  const bottomRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const termRef = useRef<Terminal | null>(null)
-  const fitRef = useRef<FitAddon | null>(null)
-  const lastWrittenRef = useRef(0)
+  const userScrolledRef = useRef(false)
 
+  // Auto-scroll to bottom unless user scrolled up
   useEffect(() => {
-    if (!containerRef.current) return
-
-    const term = new Terminal({
-      theme: {
-        background: '#0a0a0f',
-        foreground: '#e4e4ef',
-        cursor: '#6366f1',
-        cursorAccent: '#0a0a0f',
-        selectionBackground: '#6366f140',
-        black: '#1a1a24',
-        red: '#ef4444',
-        green: '#22c55e',
-        yellow: '#f59e0b',
-        blue: '#3b82f6',
-        magenta: '#a855f7',
-        cyan: '#06b6d4',
-        white: '#e4e4ef',
-        brightBlack: '#5a5a70',
-        brightRed: '#f87171',
-        brightGreen: '#4ade80',
-        brightYellow: '#fbbf24',
-        brightBlue: '#60a5fa',
-        brightMagenta: '#c084fc',
-        brightCyan: '#22d3ee',
-        brightWhite: '#ffffff',
-      },
-      fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-      fontSize: 13,
-      lineHeight: 1.5,
-      cursorBlink: false,
-      scrollback: 10000,
-      convertEol: true,
-    })
-
-    const fit = new FitAddon()
-    term.loadAddon(fit)
-    term.open(containerRef.current)
-    fit.fit()
-
-    termRef.current = term
-    fitRef.current = fit
-
-    const resizeObserver = new ResizeObserver(() => {
-      try {
-        fit.fit()
-      } catch {
-        // ignore
-      }
-    })
-    resizeObserver.observe(containerRef.current)
-
-    return () => {
-      resizeObserver.disconnect()
-      term.dispose()
+    if (!userScrolledRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
     }
-  }, [])
-
-  // Write new events
-  useEffect(() => {
-    const term = termRef.current
-    if (!term) return
-
-    const newEvents = events.slice(lastWrittenRef.current)
-    for (const evt of newEvents) {
-      if (evt.eventType === 'output' && evt.line != null) {
-        const prefix =
-          evt.source === 'stderr' ? '\x1b[31m' : ''
-        const suffix = evt.source === 'stderr' ? '\x1b[0m' : ''
-        term.writeln(prefix + evt.line + suffix)
-      } else if (evt.eventType === 'stage_start') {
-        term.writeln(
-          `\x1b[36m━━━ Stage: ${evt.stageName} (${evt.agentId}) ━━━\x1b[0m`
-        )
-      } else if (evt.eventType === 'stage_done') {
-        const dur = evt.durationMs ? ` in ${(evt.durationMs / 1000).toFixed(1)}s` : ''
-        term.writeln(
-          `\x1b[32m━━━ Stage complete${dur} ━━━\x1b[0m\r\n`
-        )
-      }
-    }
-    lastWrittenRef.current = events.length
   }, [events])
 
-  // Fit on tab activation
+  // Detect user scroll
   useEffect(() => {
-    if (isActive) {
-      setTimeout(() => fitRef.current?.fit(), 50)
+    const el = containerRef.current
+    if (!el) return
+    const onScroll = () => {
+      const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+      userScrolledRef.current = !atBottom
     }
-  }, [isActive])
+    el.addEventListener('scroll', onScroll)
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // Group consecutive text events into markdown blocks
+  const blocks = useMemo(() => groupEvents(events), [events])
 
   return (
     <div
       ref={containerRef}
-      className="w-full h-full"
-      style={{ padding: '8px' }}
-    />
+      className="w-full h-full overflow-y-auto p-5 space-y-3"
+      style={{ scrollBehavior: 'smooth' }}
+    >
+      {blocks.map((block, i) => (
+        <EventBlock key={`${stageIndex}-${i}`} block={block} />
+      ))}
+
+      {/* Scroll anchor */}
+      <div ref={bottomRef} />
+    </div>
+  )
+}
+
+// ── Event grouping ──
+
+type Block =
+  | { type: 'markdown'; content: string; seq: number }
+  | { type: 'tool'; name: string; detail: string; seq: number }
+  | { type: 'system'; text: string; seq: number }
+  | { type: 'stage_start'; name: string; agent: string; seq: number }
+  | { type: 'stage_done'; duration?: number; error?: boolean; seq: number }
+
+function groupEvents(events: PipelineEvent[]): Block[] {
+  const blocks: Block[] = []
+  let mdBuffer = ''
+  let mdSeq = 0
+
+  const flushMd = () => {
+    if (mdBuffer.trim()) {
+      blocks.push({ type: 'markdown', content: mdBuffer.trim(), seq: mdSeq })
+    }
+    mdBuffer = ''
+  }
+
+  for (const evt of events) {
+    if (evt.eventType === 'stage_start') {
+      flushMd()
+      blocks.push({
+        type: 'stage_start',
+        name: evt.stageName ?? '',
+        agent: evt.agentId ?? '',
+        seq: evt.sequenceNumber,
+      })
+    } else if (evt.eventType === 'stage_done') {
+      flushMd()
+      blocks.push({
+        type: 'stage_done',
+        duration: evt.durationMs,
+        error: evt.message?.includes('error'),
+        seq: evt.sequenceNumber,
+      })
+    } else if (evt.eventType === 'output') {
+      if (evt.source === 'tool') {
+        flushMd()
+        const line = evt.line ?? ''
+        const name = line.replace(/^🔧\s*/, '').split(':')[0].trim()
+        const detail = line.includes(':')
+          ? line.substring(line.indexOf(':') + 1).trim()
+          : ''
+        blocks.push({ type: 'tool', name, detail, seq: evt.sequenceNumber })
+      } else if (evt.source === 'system') {
+        flushMd()
+        blocks.push({
+          type: 'system',
+          text: evt.line ?? '',
+          seq: evt.sequenceNumber,
+        })
+      } else {
+        // stdout text → accumulate into markdown
+        if (!mdBuffer) mdSeq = evt.sequenceNumber
+        mdBuffer += (evt.line ?? '') + '\n'
+      }
+    }
+  }
+  flushMd()
+  return blocks
+}
+
+// ── Block renderers ──
+
+function EventBlock({ block }: { block: Block }) {
+  switch (block.type) {
+    case 'stage_start':
+      return (
+        <div className="flex items-center gap-3 py-3 px-4 rounded-lg bg-accent-indigo/8 border border-accent-indigo/20">
+          <div className="w-8 h-8 rounded-lg bg-accent-indigo/15 flex items-center justify-center">
+            <Cpu className="w-4 h-4 text-accent-indigo" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-accent-indigo">
+              {block.name}
+            </p>
+            <p className="text-[11px] text-text-muted font-mono">
+              agent: {block.agent}
+            </p>
+          </div>
+        </div>
+      )
+
+    case 'stage_done':
+      return (
+        <div
+          className={`flex items-center gap-3 py-3 px-4 rounded-lg border ${
+            block.error
+              ? 'bg-accent-red/8 border-accent-red/20'
+              : 'bg-accent-green/8 border-accent-green/20'
+          }`}
+        >
+          {block.error ? (
+            <XCircle className="w-5 h-5 text-accent-red" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-accent-green" />
+          )}
+          <p
+            className={`text-sm font-medium ${block.error ? 'text-accent-red' : 'text-accent-green'}`}
+          >
+            Stage {block.error ? 'failed' : 'completed'}
+            {block.duration != null &&
+              ` in ${(block.duration / 1000).toFixed(1)}s`}
+          </p>
+        </div>
+      )
+
+    case 'tool':
+      return <ToolBlock name={block.name} detail={block.detail} />
+
+    case 'system':
+      return <SystemBlock text={block.text} />
+
+    case 'markdown':
+      return <MarkdownBlock content={block.content} />
+  }
+}
+
+function ToolBlock({ name, detail }: { name: string; detail: string }) {
+  const iconMap: Record<string, typeof Wrench> = {
+    read: FileCode,
+    write: FileCode,
+    edit: FileCode,
+    bash: Terminal,
+    glob: FileCode,
+    grep: FileCode,
+    todowrite: Hash,
+  }
+  const Icon = iconMap[name] ?? Wrench
+
+  return (
+    <div className="flex items-center gap-2.5 py-2 px-3 rounded-md bg-accent-amber/6 border border-accent-amber/15 text-xs">
+      <Icon className="w-3.5 h-3.5 text-accent-amber flex-shrink-0" />
+      <span className="font-mono font-medium text-accent-amber">{name}</span>
+      {detail && (
+        <span className="text-text-muted truncate">{detail}</span>
+      )}
+      <Loader2 className="w-3 h-3 text-accent-amber/50 animate-spin ml-auto flex-shrink-0" />
+    </div>
+  )
+}
+
+function SystemBlock({ text }: { text: string }) {
+  if (text.includes('Agent thinking')) {
+    return (
+      <div className="flex items-center gap-2 py-1.5 text-xs text-text-muted">
+        <Loader2 className="w-3 h-3 animate-spin" />
+        <span>Thinking...</span>
+      </div>
+    )
+  }
+  if (text.includes('Step done')) {
+    const tokensMatch = text.match(/tokens:\s*(\d+)/)
+    const reasonMatch = text.match(/\((\w[\w-]*)\)/)
+    return (
+      <div className="flex items-center gap-2 py-1 text-[11px] text-text-muted font-mono">
+        <span className="w-1 h-1 rounded-full bg-text-muted" />
+        {reasonMatch && <span>{reasonMatch[1]}</span>}
+        {tokensMatch && (
+          <span className="text-text-muted/60">
+            {Number(tokensMatch[1]).toLocaleString()} tokens
+          </span>
+        )}
+      </div>
+    )
+  }
+  return (
+    <div className="text-xs text-text-muted py-1 font-mono">{text}</div>
+  )
+}
+
+function MarkdownBlock({ content }: { content: string }) {
+  return (
+    <div className="prose prose-invert prose-sm max-w-none [&_p]:text-text-primary [&_p]:leading-relaxed [&_li]:text-text-primary [&_strong]:text-text-primary [&_h1]:text-text-primary [&_h2]:text-text-primary [&_h3]:text-text-primary [&_h1]:text-lg [&_h2]:text-base [&_h3]:text-sm [&_h1]:mt-4 [&_h2]:mt-3 [&_h3]:mt-2 [&_p]:my-1.5 [&_ul]:my-1.5 [&_ol]:my-1.5 [&_li]:my-0.5 [&_table]:text-xs [&_th]:px-3 [&_th]:py-1.5 [&_td]:px-3 [&_td]:py-1.5 [&_th]:bg-bg-tertiary [&_th]:text-text-secondary [&_th]:font-medium [&_td]:border-border [&_hr]:border-border [&_hr]:my-3 [&_a]:text-accent-indigo [&_blockquote]:border-accent-indigo/30 [&_blockquote]:text-text-secondary">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          code({ className, children, ...props }) {
+            const match = /language-(\w+)/.exec(className || '')
+            const code = String(children).replace(/\n$/, '')
+
+            if (match) {
+              return (
+                <SyntaxHighlighter
+                  style={oneDark}
+                  language={match[1]}
+                  PreTag="div"
+                  customStyle={{
+                    margin: '8px 0',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    border: '1px solid #2a2a3a',
+                  }}
+                >
+                  {code}
+                </SyntaxHighlighter>
+              )
+            }
+
+            // Inline code
+            return (
+              <code
+                className="px-1.5 py-0.5 rounded bg-bg-tertiary text-accent-indigo text-xs font-mono"
+                {...props}
+              >
+                {children}
+              </code>
+            )
+          },
+          table({ children }) {
+            return (
+              <div className="overflow-x-auto my-2 rounded-lg border border-border">
+                <table className="w-full">{children}</table>
+              </div>
+            )
+          },
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
   )
 }

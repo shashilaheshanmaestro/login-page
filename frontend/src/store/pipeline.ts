@@ -65,8 +65,13 @@ export const usePipelineStore = create<PipelineStore>((set, get) => ({
       lastSeq: 0,
     }
 
+    // Deduplicate by sequenceNumber
+    if (event.sequenceNumber <= state.lastSeq) {
+      return // Already processed
+    }
+
     // Update lastSeq
-    state.lastSeq = Math.max(state.lastSeq, event.sequenceNumber)
+    state.lastSeq = event.sequenceNumber
 
     // Add event to general list
     state.events = [...state.events, event]

@@ -211,8 +211,9 @@ export default function PipelineDetail() {
               </div>
             ) : (
               <AgentTerminal
+                key={`term-${correlationId}-${activeTab}`}
                 events={activeEvents}
-                isActive={true}
+                stageIndex={activeTab}
               />
             )}
           </div>

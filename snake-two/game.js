@@ -1,12 +1,15 @@
 /**
  * Snake Game
  * A clean, self-contained implementation using Canvas 2D API.
+ * Pure logic lives in game-logic.js; this file handles the DOM/canvas layer.
  */
 
 (() => {
   'use strict';
 
   // ─── Constants ────────────────────────────────────────────────────────────
+  // Re-declare locally so the browser bundle stays self-contained
+  // (game-logic.js is only imported in the Node/test environment).
 
   const GRID_SIZE    = 20;       // number of cells per row/column
   const CELL_SIZE    = 20;       // pixels per cell
