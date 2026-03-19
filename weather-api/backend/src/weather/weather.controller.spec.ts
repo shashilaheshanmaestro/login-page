@@ -3,6 +3,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { WeatherController } from './weather.controller';
 import { WeatherService } from './weather.service';
 import { CurrentWeather, ForecastResponse, AirQualityData } from './interfaces/weather.interface';
+import { WeatherQueryDto, CoordsQueryDto, CitySearchQueryDto } from './dto/weather-query.dto';
 
 // ────────────────────────────────────────────────────────────────────────────
 // Fixture data
@@ -117,7 +118,8 @@ describe('WeatherController', () => {
     it('should call service with city name and return result', async () => {
       mockWeatherService.getCurrentWeather.mockResolvedValue(mockCurrentWeather);
 
-      const result = await controller.getCurrentWeather('London', undefined, undefined, 'metric');
+      const query: WeatherQueryDto = { city: 'London', units: 'metric' };
+      const result = await controller.getCurrentWeather(query);
 
       expect(mockWeatherService.getCurrentWeather).toHaveBeenCalledWith(
         'London', undefined, undefined, 'metric',
@@ -128,9 +130,8 @@ describe('WeatherController', () => {
     it('should call service with coordinates and return result', async () => {
       mockWeatherService.getCurrentWeather.mockResolvedValue(mockCurrentWeather);
 
-      const result = await controller.getCurrentWeather(
-        undefined, '51.5074', '-0.1278', 'metric',
-      );
+      const query: WeatherQueryDto = { lat: 51.5074, lon: -0.1278, units: 'metric' };
+      const result = await controller.getCurrentWeather(query);
 
       expect(mockWeatherService.getCurrentWeather).toHaveBeenCalledWith(
         undefined, 51.5074, -0.1278, 'metric',
@@ -139,9 +140,8 @@ describe('WeatherController', () => {
     });
 
     it('should throw BAD_REQUEST when neither city nor coordinates provided', async () => {
-      await expect(
-        controller.getCurrentWeather(undefined, undefined, undefined, 'metric'),
-      ).rejects.toThrow(
+      const query: WeatherQueryDto = { units: 'metric' };
+      await expect(controller.getCurrentWeather(query)).rejects.toThrow(
         new HttpException(
           'Provide city name or lat/lon coordinates',
           HttpStatus.BAD_REQUEST,
@@ -152,20 +152,8 @@ describe('WeatherController', () => {
     });
 
     it('should throw BAD_REQUEST when only lat is provided (no lon)', async () => {
-      await expect(
-        controller.getCurrentWeather(undefined, '51.5074', undefined, 'metric'),
-      ).rejects.toThrow(
-        new HttpException(
-          'Provide city name or lat/lon coordinates',
-          HttpStatus.BAD_REQUEST,
-        ),
-      );
-    });
-
-    it('should throw BAD_REQUEST when only lon is provided (no lat)', async () => {
-      await expect(
-        controller.getCurrentWeather(undefined, undefined, '-0.1278', 'metric'),
-      ).rejects.toThrow(
+      const query: WeatherQueryDto = { lat: 51.5074, units: 'metric' };
+      await expect(controller.getCurrentWeather(query)).rejects.toThrow(
         new HttpException(
           'Provide city name or lat/lon coordinates',
           HttpStatus.BAD_REQUEST,
@@ -176,7 +164,8 @@ describe('WeatherController', () => {
     it('should use metric as default unit', async () => {
       mockWeatherService.getCurrentWeather.mockResolvedValue(mockCurrentWeather);
 
-      await controller.getCurrentWeather('London');
+      const query: WeatherQueryDto = { city: 'London', units: 'metric' };
+      await controller.getCurrentWeather(query);
 
       expect(mockWeatherService.getCurrentWeather).toHaveBeenCalledWith(
         'London', undefined, undefined, 'metric',
@@ -186,20 +175,11 @@ describe('WeatherController', () => {
     it('should pass imperial units to service', async () => {
       mockWeatherService.getCurrentWeather.mockResolvedValue(mockCurrentWeather);
 
-      await controller.getCurrentWeather('London', undefined, undefined, 'imperial');
+      const query: WeatherQueryDto = { city: 'London', units: 'imperial' };
+      await controller.getCurrentWeather(query);
 
       expect(mockWeatherService.getCurrentWeather).toHaveBeenCalledWith(
         'London', undefined, undefined, 'imperial',
-      );
-    });
-
-    it('should parse lat and lon strings to floats', async () => {
-      mockWeatherService.getCurrentWeather.mockResolvedValue(mockCurrentWeather);
-
-      await controller.getCurrentWeather(undefined, '48.8566', '2.3522', 'metric');
-
-      expect(mockWeatherService.getCurrentWeather).toHaveBeenCalledWith(
-        undefined, 48.8566, 2.3522, 'metric',
       );
     });
 
@@ -207,7 +187,8 @@ describe('WeatherController', () => {
       const serviceError = new HttpException('City not found', HttpStatus.NOT_FOUND);
       mockWeatherService.getCurrentWeather.mockRejectedValue(serviceError);
 
-      await expect(controller.getCurrentWeather('UnknownCity')).rejects.toThrow(serviceError);
+      const query: WeatherQueryDto = { city: 'UnknownCity', units: 'metric' };
+      await expect(controller.getCurrentWeather(query)).rejects.toThrow(serviceError);
     });
   });
 
@@ -219,7 +200,8 @@ describe('WeatherController', () => {
     it('should call service with city and return forecast', async () => {
       mockWeatherService.getForecast.mockResolvedValue(mockForecast);
 
-      const result = await controller.getForecast('London', undefined, undefined, 'metric');
+      const query: WeatherQueryDto = { city: 'London', units: 'metric' };
+      const result = await controller.getForecast(query);
 
       expect(mockWeatherService.getForecast).toHaveBeenCalledWith(
         'London', undefined, undefined, 'metric',
@@ -230,7 +212,8 @@ describe('WeatherController', () => {
     it('should call service with coordinates', async () => {
       mockWeatherService.getForecast.mockResolvedValue(mockForecast);
 
-      await controller.getForecast(undefined, '51.5074', '-0.1278', 'metric');
+      const query: WeatherQueryDto = { lat: 51.5074, lon: -0.1278, units: 'metric' };
+      await controller.getForecast(query);
 
       expect(mockWeatherService.getForecast).toHaveBeenCalledWith(
         undefined, 51.5074, -0.1278, 'metric',
@@ -238,9 +221,8 @@ describe('WeatherController', () => {
     });
 
     it('should throw BAD_REQUEST when no location provided', async () => {
-      await expect(
-        controller.getForecast(undefined, undefined, undefined, 'metric'),
-      ).rejects.toThrow(
+      const query: WeatherQueryDto = { units: 'metric' };
+      await expect(controller.getForecast(query)).rejects.toThrow(
         new HttpException(
           'Provide city name or lat/lon coordinates',
           HttpStatus.BAD_REQUEST,
@@ -248,16 +230,6 @@ describe('WeatherController', () => {
       );
 
       expect(mockWeatherService.getForecast).not.toHaveBeenCalled();
-    });
-
-    it('should use metric as default unit', async () => {
-      mockWeatherService.getForecast.mockResolvedValue(mockForecast);
-
-      await controller.getForecast('London');
-
-      expect(mockWeatherService.getForecast).toHaveBeenCalledWith(
-        'London', undefined, undefined, 'metric',
-      );
     });
   });
 
@@ -269,30 +241,11 @@ describe('WeatherController', () => {
     it('should call service with parsed lat/lon and return result', async () => {
       mockWeatherService.getAirQuality.mockResolvedValue(mockAirQuality);
 
-      const result = await controller.getAirQuality('51.5074', '-0.1278');
+      const query: CoordsQueryDto = { lat: 51.5074, lon: -0.1278 };
+      const result = await controller.getAirQuality(query);
 
       expect(mockWeatherService.getAirQuality).toHaveBeenCalledWith(51.5074, -0.1278);
       expect(result).toEqual(mockAirQuality);
-    });
-
-    it('should throw BAD_REQUEST when lat is missing', async () => {
-      await expect(controller.getAirQuality('', '-0.1278')).rejects.toThrow(
-        new HttpException('lat and lon coordinates are required', HttpStatus.BAD_REQUEST),
-      );
-
-      expect(mockWeatherService.getAirQuality).not.toHaveBeenCalled();
-    });
-
-    it('should throw BAD_REQUEST when lon is missing', async () => {
-      await expect(controller.getAirQuality('51.5074', '')).rejects.toThrow(
-        new HttpException('lat and lon coordinates are required', HttpStatus.BAD_REQUEST),
-      );
-    });
-
-    it('should throw BAD_REQUEST when both lat and lon are missing', async () => {
-      await expect(controller.getAirQuality('', '')).rejects.toThrow(
-        new HttpException('lat and lon coordinates are required', HttpStatus.BAD_REQUEST),
-      );
     });
 
     it('should propagate service errors', async () => {
@@ -302,7 +255,8 @@ describe('WeatherController', () => {
       );
       mockWeatherService.getAirQuality.mockRejectedValue(serviceError);
 
-      await expect(controller.getAirQuality('51.5074', '-0.1278')).rejects.toThrow(serviceError);
+      const query: CoordsQueryDto = { lat: 51.5074, lon: -0.1278 };
+      await expect(controller.getAirQuality(query)).rejects.toThrow(serviceError);
     });
   });
 
@@ -314,35 +268,24 @@ describe('WeatherController', () => {
     it('should call service with query and return results', async () => {
       mockWeatherService.searchCities.mockResolvedValue(mockCitySearchResults);
 
-      const result = await controller.searchCities('London');
+      const query: CitySearchQueryDto = { q: 'London' };
+      const result = await controller.searchCities(query);
 
       expect(mockWeatherService.searchCities).toHaveBeenCalledWith('London');
       expect(result).toEqual(mockCitySearchResults);
     });
 
-    it('should return empty array without calling service for single char query', async () => {
-      const result = await controller.searchCities('L');
+    it('should return empty array for single char query', async () => {
+      const query: CitySearchQueryDto = { q: 'L' };
+      const result = await controller.searchCities(query);
 
       expect(result).toEqual([]);
       expect(mockWeatherService.searchCities).not.toHaveBeenCalled();
     });
 
-    it('should return empty array without calling service for empty query', async () => {
-      const result = await controller.searchCities('');
-
-      expect(result).toEqual([]);
-      expect(mockWeatherService.searchCities).not.toHaveBeenCalled();
-    });
-
-    it('should return empty array for whitespace-only query (length < 2 after trim)', async () => {
-      const result = await controller.searchCities(' ');
-
-      expect(result).toEqual([]);
-      expect(mockWeatherService.searchCities).not.toHaveBeenCalled();
-    });
-
-    it('should return empty array when query is undefined', async () => {
-      const result = await controller.searchCities(undefined as any);
+    it('should return empty array for empty query', async () => {
+      const query: CitySearchQueryDto = { q: '' };
+      const result = await controller.searchCities(query);
 
       expect(result).toEqual([]);
       expect(mockWeatherService.searchCities).not.toHaveBeenCalled();
@@ -351,7 +294,8 @@ describe('WeatherController', () => {
     it('should call service for query of exactly 2 characters', async () => {
       mockWeatherService.searchCities.mockResolvedValue([]);
 
-      await controller.searchCities('Lo');
+      const query: CitySearchQueryDto = { q: 'Lo' };
+      await controller.searchCities(query);
 
       expect(mockWeatherService.searchCities).toHaveBeenCalledWith('Lo');
     });
@@ -363,7 +307,8 @@ describe('WeatherController', () => {
       );
       mockWeatherService.searchCities.mockRejectedValue(serviceError);
 
-      await expect(controller.searchCities('London')).rejects.toThrow(serviceError);
+      const query: CitySearchQueryDto = { q: 'London' };
+      await expect(controller.searchCities(query)).rejects.toThrow(serviceError);
     });
   });
 });

@@ -4,6 +4,13 @@ import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { CurrentWeather, ForecastResponse, AirQualityData } from './interfaces/weather.interface';
 
+/** Narrow an unknown catch value to an Axios-like error shape */
+function toAxiosError(err: unknown): {
+  response?: { status?: number; data?: { message?: string } };
+} {
+  return err as { response?: { status?: number; data?: { message?: string } } };
+}
+
 @Injectable()
 export class WeatherService {
   private readonly BASE_URL = 'https://api.openweathermap.org/data/2.5';
@@ -31,7 +38,7 @@ export class WeatherService {
     lon?: number,
     units: string = 'metric',
   ): Promise<CurrentWeather> {
-    let params: Record<string, any> = {
+    const params: Record<string, any> = {
       appid: this.apiKey,
       units,
     };
@@ -51,8 +58,9 @@ export class WeatherService {
       );
 
       return this.mapCurrentWeather(data);
-    } catch (error) {
-      if (error instanceof HttpException) throw error;
+    } catch (err) {
+      if (err instanceof HttpException) throw err;
+      const error = toAxiosError(err);
       if (error.response?.status === 404) {
         throw new HttpException('City not found', HttpStatus.NOT_FOUND);
       }
@@ -72,7 +80,7 @@ export class WeatherService {
     lon?: number,
     units: string = 'metric',
   ): Promise<ForecastResponse> {
-    let params: Record<string, any> = {
+    const params: Record<string, any> = {
       appid: this.apiKey,
       units,
       cnt: 40,
@@ -93,8 +101,9 @@ export class WeatherService {
       );
 
       return this.mapForecast(data);
-    } catch (error) {
-      if (error instanceof HttpException) throw error;
+    } catch (err) {
+      if (err instanceof HttpException) throw err;
+      const error = toAxiosError(err);
       if (error.response?.status === 404) {
         throw new HttpException('City not found', HttpStatus.NOT_FOUND);
       }
@@ -199,7 +208,7 @@ export class WeatherService {
       if (!dailyMap.has(date)) {
         dailyMap.set(date, []);
       }
-      dailyMap.get(date).push(item);
+      dailyMap.get(date)!.push(item);
     });
 
     const dailyList: any[] = [];

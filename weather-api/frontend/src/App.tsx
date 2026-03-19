@@ -5,15 +5,12 @@ import {
   AppBar,
   Toolbar,
   Typography,
-  IconButton,
   Tooltip,
   Switch,
-  FormControlLabel,
   Grid,
   Fade,
 } from '@mui/material';
 import WbSunnyIcon from '@mui/icons-material/WbSunny';
-import DeviceThermostatIcon from '@mui/icons-material/DeviceThermostat';
 import { SearchBar } from './components/SearchBar';
 import { CurrentWeatherCard } from './components/CurrentWeatherCard';
 import { ForecastCard } from './components/ForecastCard';
@@ -22,7 +19,6 @@ import { WeatherSkeleton } from './components/WeatherSkeleton';
 import { ErrorAlert } from './components/ErrorAlert';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { useWeather } from './hooks/useWeather';
-import { weatherApi } from './services/weatherApi';
 
 function App() {
   const {
@@ -38,6 +34,8 @@ function App() {
   } = useWeather();
 
   const lastFetchRef = useRef<{ city?: string; lat?: number; lon?: number } | null>(null);
+  /** Ref forwarded to the search <input> so WelcomeScreen can focus it */
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const handleCitySelect = useCallback(
     (city: string) => {
@@ -69,7 +67,12 @@ function App() {
     else if (lat !== undefined && lon !== undefined) fetchByCoords(lat, lon);
   }, [fetchByCity, fetchByCoords]);
 
-  // Re-fetch with new units when toggled
+  /** Focus the AppBar search input when WelcomeScreen "Search a City" is clicked */
+  const handleFocusSearch = useCallback(() => {
+    searchInputRef.current?.focus();
+  }, []);
+
+  // Re-fetch with new units when toggled — include stable callback refs in deps
   const isFirstRender = useRef(true);
   useEffect(() => {
     if (isFirstRender.current) {
@@ -81,7 +84,7 @@ function App() {
       if (city) fetchByCity(city);
       else if (lat !== undefined && lon !== undefined) fetchByCoords(lat, lon);
     }
-  }, [units]);
+  }, [units, fetchByCity, fetchByCoords]);
 
   const hasData = current && forecast;
 
@@ -156,6 +159,7 @@ function App() {
               onCitySelect={handleCitySelect}
               onLocationSelect={handleLocationSelect}
               loading={loading}
+              inputRef={searchInputRef}
             />
           </Box>
 
@@ -187,7 +191,11 @@ function App() {
         sx={{ position: 'relative', zIndex: 1, pb: 6, pt: { xs: 3, md: 4 } }}
       >
         {!hasData && !loading && !error && (
-          <WelcomeScreen onLocationRequest={handleLocationRequest} />
+          <WelcomeScreen
+            onLocationRequest={handleLocationRequest}
+            onCitySelect={handleCitySelect}
+            onSearchFocus={handleFocusSearch}
+          />
         )}
 
         {error && <ErrorAlert message={error} onRetry={handleRetry} />}

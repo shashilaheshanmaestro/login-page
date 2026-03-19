@@ -6,70 +6,51 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { WeatherService } from './weather.service';
+import { WeatherQueryDto, CoordsQueryDto, CitySearchQueryDto } from './dto/weather-query.dto';
 
 @Controller('weather')
 export class WeatherController {
   constructor(private readonly weatherService: WeatherService) {}
 
   @Get('current')
-  async getCurrentWeather(
-    @Query('city') city?: string,
-    @Query('lat') lat?: string,
-    @Query('lon') lon?: string,
-    @Query('units') units: string = 'metric',
-  ) {
-    const latNum = lat ? parseFloat(lat) : undefined;
-    const lonNum = lon ? parseFloat(lon) : undefined;
+  async getCurrentWeather(@Query() query: WeatherQueryDto) {
+    const { city, lat, lon, units } = query;
 
-    if (!city && (latNum === undefined || lonNum === undefined)) {
+    if (!city && (lat === undefined || lon === undefined)) {
       throw new HttpException(
         'Provide city name or lat/lon coordinates',
         HttpStatus.BAD_REQUEST,
       );
     }
 
-    return this.weatherService.getCurrentWeather(city, latNum, lonNum, units);
+    return this.weatherService.getCurrentWeather(city, lat, lon, units);
   }
 
   @Get('forecast')
-  async getForecast(
-    @Query('city') city?: string,
-    @Query('lat') lat?: string,
-    @Query('lon') lon?: string,
-    @Query('units') units: string = 'metric',
-  ) {
-    const latNum = lat ? parseFloat(lat) : undefined;
-    const lonNum = lon ? parseFloat(lon) : undefined;
+  async getForecast(@Query() query: WeatherQueryDto) {
+    const { city, lat, lon, units } = query;
 
-    if (!city && (latNum === undefined || lonNum === undefined)) {
+    if (!city && (lat === undefined || lon === undefined)) {
       throw new HttpException(
         'Provide city name or lat/lon coordinates',
         HttpStatus.BAD_REQUEST,
       );
     }
 
-    return this.weatherService.getForecast(city, latNum, lonNum, units);
+    return this.weatherService.getForecast(city, lat, lon, units);
   }
 
   @Get('air-quality')
-  async getAirQuality(
-    @Query('lat') lat: string,
-    @Query('lon') lon: string,
-  ) {
-    if (!lat || !lon) {
-      throw new HttpException(
-        'lat and lon coordinates are required',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-    return this.weatherService.getAirQuality(parseFloat(lat), parseFloat(lon));
+  async getAirQuality(@Query() query: CoordsQueryDto) {
+    const { lat, lon } = query;
+    return this.weatherService.getAirQuality(lat, lon);
   }
 
   @Get('search')
-  async searchCities(@Query('q') query: string) {
-    if (!query || query.trim().length < 2) {
+  async searchCities(@Query() query: CitySearchQueryDto) {
+    if (!query.q || query.q.trim().length < 2) {
       return [];
     }
-    return this.weatherService.searchCities(query);
+    return this.weatherService.searchCities(query.q);
   }
 }

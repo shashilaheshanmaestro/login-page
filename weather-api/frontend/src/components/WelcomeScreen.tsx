@@ -6,11 +6,19 @@ import MyLocationIcon from '@mui/icons-material/MyLocation';
 
 interface Props {
   onLocationRequest: () => void;
+  /** Trigger a weather search for a city name */
+  onCitySelect: (city: string) => void;
+  /** Focus the AppBar search input */
+  onSearchFocus: () => void;
 }
 
 const popularCities = ['London', 'New York', 'Tokyo', 'Paris', 'Sydney', 'Dubai'];
 
-export const WelcomeScreen: React.FC<Props> = ({ onLocationRequest }) => {
+export const WelcomeScreen: React.FC<Props> = ({
+  onLocationRequest,
+  onCitySelect,
+  onSearchFocus,
+}) => {
   return (
     <Box
       sx={{
@@ -97,6 +105,7 @@ export const WelcomeScreen: React.FC<Props> = ({ onLocationRequest }) => {
         <Button
           variant="outlined"
           startIcon={<SearchIcon />}
+          onClick={onSearchFocus}
           sx={{
             borderColor: 'rgba(96,165,250,0.4)',
             color: '#60a5fa',
@@ -123,6 +132,7 @@ export const WelcomeScreen: React.FC<Props> = ({ onLocationRequest }) => {
               key={city}
               label={city}
               clickable
+              onClick={() => onCitySelect(city)}
               sx={{
                 background: 'rgba(255,255,255,0.06)',
                 color: 'rgba(255,255,255,0.6)',

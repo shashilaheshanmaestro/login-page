@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, RefObject } from 'react';
 import {
   Box,
   TextField,
@@ -25,12 +25,15 @@ interface SearchBarProps {
   onCitySelect: (city: string) => void;
   onLocationSelect: (lat: number, lon: number) => void;
   loading?: boolean;
+  /** Optional ref forwarded to the underlying <input> element */
+  inputRef?: RefObject<HTMLInputElement>;
 }
 
 export const SearchBar: React.FC<SearchBarProps> = ({
   onCitySelect,
   onLocationSelect,
   loading,
+  inputRef,
 }) => {
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<CitySearchResult[]>([]);
@@ -70,7 +73,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     setQuery(city.displayName);
     setSuggestions([]);
     setOpen(false);
-    onCitySelect(city.name + ',' + city.country);
+    // Use exact coordinates from geocoding result for precise lookup
+    onLocationSelect(city.lat, city.lon);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -107,6 +111,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             placeholder="Search for a city..."
             variant="outlined"
             autoComplete="off"
+            inputRef={inputRef}
             sx={{
               '& .MuiOutlinedInput-root': {
                 background: 'rgba(255,255,255,0.07)',

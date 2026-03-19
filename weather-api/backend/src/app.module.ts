@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { HttpModule } from '@nestjs/axios';
 import { WeatherModule } from './weather/weather.module';
 
 @Module({
@@ -9,7 +8,6 @@ import { WeatherModule } from './weather/weather.module';
       isGlobal: true,
       envFilePath: '.env',
     }),
-    HttpModule,
     WeatherModule,
   ],
 })
