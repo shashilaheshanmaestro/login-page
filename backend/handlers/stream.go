@@ -40,12 +40,16 @@ func (h *StreamHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	lastSeqStr := r.URL.Query().Get("lastSeq")
 	lastSeq, _ := strconv.ParseInt(lastSeqStr, 10, 64)
 
+	log.Printf("WebSocket connection request for %s", correlationID)
+
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Printf("WebSocket upgrade failed: %v", err)
 		return
 	}
 	defer conn.Close()
+
+	log.Printf("WebSocket connected for %s", correlationID)
 
 	// Replay missed events from MongoDB
 	if lastSeq > 0 {

@@ -1,10 +1,11 @@
 package orchestrator
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
-	"net"
 	"os"
 	"os/exec"
 	"strings"
@@ -14,8 +15,6 @@ import (
 	"opencode-sdlc/db"
 	"opencode-sdlc/pipelines"
 
-	opencode "github.com/sst/opencode-sdk-go"
-	"github.com/sst/opencode-sdk-go/option"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
@@ -33,10 +32,40 @@ type PipelineRun struct {
 	PipelineID    primitive.ObjectID
 }
 
-type openCodeServer struct {
-	cmd    *exec.Cmd
-	port   int
-	client *opencode.Client
+// opencode run --format json event types
+type openCodeEvent struct {
+	Type      string          `json:"type"`       // step_start, text, tool_use, step_finish
+	Timestamp int64           `json:"timestamp"`
+	SessionID string          `json:"sessionID"`
+	Part      json.RawMessage `json:"part"`
+}
+
+type textPart struct {
+	Text string `json:"text"`
+}
+
+type toolUsePart struct {
+	Tool  string `json:"tool"`
+	State struct {
+		Status string `json:"status"`
+		Input  struct {
+			Command     string `json:"command,omitempty"`
+			Description string `json:"description,omitempty"`
+			FilePath    string `json:"filePath,omitempty"`
+		} `json:"input"`
+		Title string `json:"title,omitempty"`
+	} `json:"state"`
+}
+
+type stepFinishPart struct {
+	Reason string `json:"reason"`
+	Cost   float64 `json:"cost"`
+	Tokens struct {
+		Total     int `json:"total"`
+		Input     int `json:"input"`
+		Output    int `json:"output"`
+		Reasoning int `json:"reasoning"`
+	} `json:"tokens"`
 }
 
 func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
@@ -47,22 +76,6 @@ func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
 	o.ensureGitRepo(run.Dir)
 
 	var seqCounter int64
-
-	server, err := o.startOpenCodeServer(ctx, run.Dir)
-	if err != nil {
-		log.Printf("ERROR: failed to start opencode server: %v", err)
-		o.repo.UpdatePipeline(ctx, run.CorrelationID, bson.M{
-			"status": "error", "errorMessage": err.Error(), "errorAt": time.Now(),
-		})
-		o.repo.UpdateCorrelationStatus(ctx, run.CorrelationID, "error")
-		o.emitEvent(run.CorrelationID, db.Event{
-			CorrelationID: run.CorrelationID, EventType: "pipeline_error",
-			SequenceNumber: atomic.AddInt64(&seqCounter, 1), Timestamp: time.Now(),
-			Message: fmt.Sprintf("Failed to start opencode server: %v", err),
-		})
-		return
-	}
-	defer o.stopOpenCodeServer(server)
 
 	o.emitEvent(run.CorrelationID, db.Event{
 		CorrelationID: run.CorrelationID, EventType: "pipeline_start",
@@ -75,32 +88,29 @@ func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
 
 	for i := run.CurrentStage; i < len(run.Pipeline.Stages); i++ {
 		if run.PauseFlag.Load() {
-			now := time.Now()
 			run.Status = "paused"
 			o.repo.UpdatePipeline(ctx, run.CorrelationID, bson.M{
-				"status": "paused", "currentStageIndex": i, "pausedAt": now,
+				"status": "paused", "currentStageIndex": i, "pausedAt": time.Now(),
 			})
 			o.repo.UpdateCorrelationStatus(ctx, run.CorrelationID, "paused")
 			pausedAfter := i - 1
 			o.emitEvent(run.CorrelationID, db.Event{
 				CorrelationID: run.CorrelationID, EventType: "pipeline_paused",
-				SequenceNumber: atomic.AddInt64(&seqCounter, 1), Timestamp: time.Now(),
-				PausedAfterStage: &pausedAfter, Message: "Pipeline paused. Resume when ready.",
+				SequenceNumber:   atomic.AddInt64(&seqCounter, 1), Timestamp: time.Now(),
+				PausedAfterStage: &pausedAfter, Message: "Pipeline paused.",
 			})
 			return
 		}
-
 		if ctx.Err() != nil {
-			run.Status = "error"
 			o.repo.UpdatePipeline(ctx, run.CorrelationID, bson.M{
-				"status": "error", "errorMessage": "Pipeline cancelled", "errorAt": time.Now(),
+				"status": "error", "errorMessage": "cancelled", "errorAt": time.Now(),
 			})
 			return
 		}
 
 		stageDef := run.Pipeline.Stages[i]
 		o.semPool.Acquire(run.Tier)
-		err := o.runStage(ctx, run, server, i, stageDef, &seqCounter)
+		err := o.runStage(ctx, run, i, stageDef, &seqCounter)
 		o.semPool.Release(run.Tier)
 
 		if err != nil {
@@ -112,14 +122,12 @@ func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
 			o.emitEvent(run.CorrelationID, db.Event{
 				CorrelationID: run.CorrelationID, EventType: "pipeline_error",
 				SequenceNumber: atomic.AddInt64(&seqCounter, 1), Timestamp: time.Now(),
-				Message: fmt.Sprintf("Pipeline error: %s", err.Error()),
+				Message: err.Error(),
 			})
 			return
 		}
 
-		o.repo.UpdatePipeline(ctx, run.CorrelationID, bson.M{
-			"currentStageIndex": i + 1,
-		})
+		o.repo.UpdatePipeline(ctx, run.CorrelationID, bson.M{"currentStageIndex": i + 1})
 	}
 
 	now := time.Now()
@@ -134,231 +142,178 @@ func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
 	})
 }
 
-func (o *Orchestrator) startOpenCodeServer(ctx context.Context, dir string) (*openCodeServer, error) {
-	port, err := getFreePort()
-	if err != nil {
-		return nil, fmt.Errorf("failed to find free port: %w", err)
-	}
+func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageIndex int, stageDef pipelines.StageDef, seqCounter *int64) error {
+	stageStart := time.Now()
+	log.Printf("[%s] Stage %d/%d: %s starting", run.CorrelationID[:12], stageIndex+1, len(run.Pipeline.Stages), stageDef.Name)
 
-	cmd := exec.CommandContext(ctx, "opencode", "serve",
-		"--port", fmt.Sprintf("%d", port),
-	)
-	cmd.Dir = dir
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("failed to start opencode serve: %w", err)
-	}
-
-	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
-	client := opencode.NewClient(option.WithBaseURL(baseURL))
-
-	ready := false
-	for i := 0; i < 60; i++ {
-		time.Sleep(1 * time.Second)
-		conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 500*time.Millisecond)
-		if err != nil {
-			if i >= 5 {
-				log.Printf("Waiting for opencode server on port %d... (%d/60)", port, i+1)
-			}
-			continue
-		}
-		conn.Close()
-
-		_, err = client.Session.List(ctx, opencode.SessionListParams{
-			Directory: opencode.F(dir),
-		})
-		if err == nil {
-			ready = true
-			break
-		}
-		log.Printf("opencode TCP up, waiting for API on port %d... (%d/60)", port, i+1)
-	}
-
-	if !ready {
-		cmd.Process.Kill()
-		return nil, fmt.Errorf("opencode server failed to start on port %d after 60s", port)
-	}
-
-	log.Printf("opencode server ready on port %d for dir %s", port, dir)
-	return &openCodeServer{cmd: cmd, port: port, client: client}, nil
-}
-
-func (o *Orchestrator) stopOpenCodeServer(server *openCodeServer) {
-	if server.cmd != nil && server.cmd.Process != nil {
-		server.cmd.Process.Kill()
-		server.cmd.Wait()
-		log.Printf("opencode server on port %d stopped", server.port)
-	}
-}
-
-func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, server *openCodeServer, stageIndex int, stageDef pipelines.StageDef, seqCounter *int64) error {
-	stageStartTime := time.Now()
-
-	// Create session
-	session, err := server.client.Session.New(ctx, opencode.SessionNewParams{
-		Title:     opencode.F(fmt.Sprintf("%s - %s", run.CorrelationID, stageDef.Name)),
-		Directory: opencode.F(run.Dir),
-	})
-	if err != nil {
-		return fmt.Errorf("failed to create session: %w", err)
-	}
-	sessionID := session.ID
-	log.Printf("[%s] Stage %d/%d: %s — session %s", run.CorrelationID[:12], stageIndex+1, len(run.Pipeline.Stages), stageDef.Name, sessionID)
-
-	// Create stage record
+	// DB record
 	stage := &db.Stage{
-		CorrelationID:     run.CorrelationID,
-		PipelineID:        run.PipelineID,
-		StageIndex:        stageIndex,
-		StageName:         stageDef.Name,
-		AgentID:           stageDef.AgentID,
-		OpenCodeSessionID: sessionID,
-		Status:            "running",
-		StartedAt:         &stageStartTime,
+		CorrelationID: run.CorrelationID, PipelineID: run.PipelineID,
+		StageIndex: stageIndex, StageName: stageDef.Name, AgentID: stageDef.AgentID,
+		OpenCodeSessionID: fmt.Sprintf("%s-stage-%d", run.CorrelationID, stageIndex),
+		Status: "running", StartedAt: &stageStart,
 	}
-	if err := o.repo.CreateStage(ctx, stage); err != nil {
-		return fmt.Errorf("failed to create stage record: %w", err)
-	}
+	o.repo.CreateStage(ctx, stage)
 
 	// Emit stage_start
 	o.emitEvent(run.CorrelationID, db.Event{
 		CorrelationID: run.CorrelationID, StageID: stage.ID,
 		StageIndex: stageIndex, AgentID: stageDef.AgentID,
 		EventType: "stage_start", StageName: stageDef.Name,
-		TotalStages: len(run.Pipeline.Stages),
+		TotalStages:    len(run.Pipeline.Stages),
 		SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
 	})
 
 	prompt := o.buildPrompt(ctx, run, stageIndex)
 
-	// Start SSE event stream to capture real-time output
-	streamCtx, streamCancel := context.WithCancel(ctx)
-	idleCh := make(chan struct{}, 1)
-	errCh := make(chan error, 1)
-	promptDoneCh := make(chan error, 1)
+	// Run opencode with --format json for real-time structured streaming
+	cmd := exec.CommandContext(ctx, "opencode", "run", "--format", "json", prompt)
+	cmd.Dir = run.Dir
 
-	// SSE event listener goroutine
-	go func() {
-		defer streamCancel()
-		eventStream := server.client.Event.ListStreaming(streamCtx, opencode.EventListParams{
-			Directory: opencode.F(run.Dir),
-		})
-		for eventStream.Next() {
-			evt := eventStream.Current()
-
-			switch evt.Type {
-			case opencode.EventListResponseTypeMessagePartUpdated:
-				union := evt.AsUnion()
-				if partEvt, ok := union.(opencode.EventListResponseEventMessagePartUpdated); ok {
-					delta := partEvt.Properties.Delta
-					if delta != "" {
-						for _, line := range strings.Split(delta, "\n") {
-							if line == "" {
-								continue
-							}
-							o.emitEvent(run.CorrelationID, db.Event{
-								CorrelationID: run.CorrelationID, StageID: stage.ID,
-								StageIndex: stageIndex, AgentID: stageDef.AgentID,
-								EventType: "output", Source: "stdout",
-								Line: line, ANSIStripped: stripANSI(line),
-								SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
-							})
-						}
-					}
-				}
-
-			case opencode.EventListResponseTypeSessionIdle:
-				log.Printf("[%s] session.idle received for stage %s", run.CorrelationID[:12], stageDef.Name)
-				select {
-				case idleCh <- struct{}{}:
-				default:
-				}
-
-			case opencode.EventListResponseTypeSessionError:
-				union := evt.AsUnion()
-				if errEvt, ok := union.(opencode.EventListResponseEventSessionError); ok {
-					errMsg := fmt.Sprintf("%+v", errEvt.Properties)
-					log.Printf("[%s] session.error: %s", run.CorrelationID[:12], errMsg)
-					select {
-					case errCh <- fmt.Errorf("opencode session error: %s", errMsg):
-					default:
-					}
-				}
-
-			default:
-				// Log all other event types for debugging
-				log.Printf("[%s] SSE event: %s", run.CorrelationID[:12], evt.Type)
-			}
-		}
-		if err := eventStream.Err(); err != nil {
-			log.Printf("[%s] SSE stream error: %v", run.CorrelationID[:12], err)
-		}
-	}()
-
-	// Send the prompt in a separate goroutine (it blocks until agent finishes)
-	go func() {
-		promptParts := []opencode.SessionPromptParamsPartUnion{
-			opencode.SessionPromptParamsPart{
-				Type: opencode.F(opencode.SessionPromptParamsPartsTypeText),
-				Text: opencode.F(prompt),
-			},
-		}
-		_, err := server.client.Session.Prompt(ctx, sessionID, opencode.SessionPromptParams{
-			Parts:     opencode.F(promptParts),
-			Directory: opencode.F(run.Dir),
-		})
-		promptDoneCh <- err
-	}()
-
-	// Wait for either: session idle, prompt done, error, or cancel
-	var stageErr error
-	select {
-	case <-idleCh:
-		log.Printf("[%s] Stage %s completed via session.idle", run.CorrelationID[:12], stageDef.Name)
-
-	case err := <-promptDoneCh:
-		if err != nil {
-			log.Printf("[%s] Prompt returned error: %v", run.CorrelationID[:12], err)
-			stageErr = err
-		} else {
-			log.Printf("[%s] Stage %s completed via prompt return", run.CorrelationID[:12], stageDef.Name)
-		}
-
-	case err := <-errCh:
-		log.Printf("[%s] Stage %s error: %v", run.CorrelationID[:12], stageDef.Name, err)
-		stageErr = err
-
-	case <-ctx.Done():
-		stageErr = fmt.Errorf("stage cancelled")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return fmt.Errorf("stdout pipe: %w", err)
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return fmt.Errorf("stderr pipe: %w", err)
 	}
 
-	streamCancel()
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("failed to start opencode: %w", err)
+	}
 
-	stageEndTime := time.Now()
-	durationMs := stageEndTime.Sub(stageStartTime).Milliseconds()
+	// Stream stderr in background (for errors/warnings)
+	go func() {
+		scanner := bufio.NewScanner(stderr)
+		scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
+		for scanner.Scan() {
+			line := scanner.Text()
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+			o.emitEvent(run.CorrelationID, db.Event{
+				CorrelationID: run.CorrelationID, StageID: stage.ID,
+				StageIndex: stageIndex, AgentID: stageDef.AgentID,
+				EventType: "output", Source: "stderr",
+				Line: line, ANSIStripped: stripANSI(line),
+				SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
+			})
+		}
+	}()
 
-	if stageErr != nil {
+	// Parse JSON events from stdout in real-time
+	scanner := bufio.NewScanner(stdout)
+	scanner.Buffer(make([]byte, 4*1024*1024), 4*1024*1024) // 4MB buffer for large tool outputs
+
+	for scanner.Scan() {
+		line := scanner.Text()
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+
+		var evt openCodeEvent
+		if err := json.Unmarshal([]byte(line), &evt); err != nil {
+			// Not JSON — emit as raw output
+			o.emitEvent(run.CorrelationID, db.Event{
+				CorrelationID: run.CorrelationID, StageID: stage.ID,
+				StageIndex: stageIndex, AgentID: stageDef.AgentID,
+				EventType: "output", Source: "stdout",
+				Line: line, ANSIStripped: stripANSI(line),
+				SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
+			})
+			continue
+		}
+
+		switch evt.Type {
+		case "text":
+			var part textPart
+			json.Unmarshal(evt.Part, &part)
+			if part.Text != "" {
+				for _, textLine := range strings.Split(part.Text, "\n") {
+					o.emitEvent(run.CorrelationID, db.Event{
+						CorrelationID: run.CorrelationID, StageID: stage.ID,
+						StageIndex: stageIndex, AgentID: stageDef.AgentID,
+						EventType: "output", Source: "stdout",
+						Line: textLine, ANSIStripped: stripANSI(textLine),
+						SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
+					})
+				}
+			}
+
+		case "tool_use":
+			var part toolUsePart
+			json.Unmarshal(evt.Part, &part)
+			toolInfo := fmt.Sprintf("🔧 %s", part.Tool)
+			if part.State.Title != "" {
+				toolInfo = fmt.Sprintf("🔧 %s: %s", part.Tool, part.State.Title)
+			} else if part.State.Input.Description != "" {
+				toolInfo = fmt.Sprintf("🔧 %s: %s", part.Tool, part.State.Input.Description)
+			} else if part.State.Input.FilePath != "" {
+				toolInfo = fmt.Sprintf("🔧 %s: %s", part.Tool, part.State.Input.FilePath)
+			} else if part.State.Input.Command != "" {
+				cmdPreview := part.State.Input.Command
+				if len(cmdPreview) > 80 {
+					cmdPreview = cmdPreview[:80] + "..."
+				}
+				toolInfo = fmt.Sprintf("🔧 %s: %s", part.Tool, cmdPreview)
+			}
+
+			o.emitEvent(run.CorrelationID, db.Event{
+				CorrelationID: run.CorrelationID, StageID: stage.ID,
+				StageIndex: stageIndex, AgentID: stageDef.AgentID,
+				EventType: "output", Source: "tool",
+				Line: toolInfo, ANSIStripped: toolInfo,
+				SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
+			})
+
+		case "step_start":
+			o.emitEvent(run.CorrelationID, db.Event{
+				CorrelationID: run.CorrelationID, StageID: stage.ID,
+				StageIndex: stageIndex, AgentID: stageDef.AgentID,
+				EventType: "output", Source: "system",
+				Line: "── Agent thinking ──", ANSIStripped: "── Agent thinking ──",
+				SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
+			})
+
+		case "step_finish":
+			var part stepFinishPart
+			json.Unmarshal(evt.Part, &part)
+			info := fmt.Sprintf("── Step done (%s) | tokens: %d ──", part.Reason, part.Tokens.Total)
+			o.emitEvent(run.CorrelationID, db.Event{
+				CorrelationID: run.CorrelationID, StageID: stage.ID,
+				StageIndex: stageIndex, AgentID: stageDef.AgentID,
+				EventType: "output", Source: "system",
+				Line: info, ANSIStripped: info,
+				SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
+			})
+		}
+	}
+
+	// Wait for process to finish
+	err = cmd.Wait()
+
+	stageEnd := time.Now()
+	durationMs := stageEnd.Sub(stageStart).Milliseconds()
+
+	if err != nil {
 		o.repo.UpdateStage(ctx, stage.ID, bson.M{
-			"status": "error", "completedAt": stageEndTime,
-			"durationMs": durationMs, "errorMessage": stageErr.Error(),
+			"status": "error", "completedAt": stageEnd, "durationMs": durationMs, "errorMessage": err.Error(),
 		})
 		o.emitEvent(run.CorrelationID, db.Event{
 			CorrelationID: run.CorrelationID, StageID: stage.ID,
 			StageIndex: stageIndex, AgentID: stageDef.AgentID,
 			EventType: "stage_done", StageName: stageDef.Name, DurationMs: &durationMs,
 			SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
-			Message: fmt.Sprintf("Stage failed: %s", stageErr.Error()),
+			Message: "Stage error: " + err.Error(),
 		})
-		return stageErr
+		return fmt.Errorf("stage %s failed: %w", stageDef.Name, err)
 	}
 
-	// Git commit
 	o.gitCommit(run.Dir, stageDef.Name, stageDef.AgentID)
 
 	o.repo.UpdateStage(ctx, stage.ID, bson.M{
-		"status": "completed", "completedAt": stageEndTime, "durationMs": durationMs,
+		"status": "completed", "completedAt": stageEnd, "durationMs": durationMs,
 	})
 	o.emitEvent(run.CorrelationID, db.Event{
 		CorrelationID: run.CorrelationID, StageID: stage.ID,
@@ -366,29 +321,21 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, server *o
 		EventType: "stage_done", StageName: stageDef.Name, DurationMs: &durationMs,
 		SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
 	})
+	log.Printf("[%s] Stage %s completed in %s", run.CorrelationID[:12], stageDef.Name, time.Duration(durationMs)*time.Millisecond)
 
 	return nil
 }
 
-// Role prompts for each stage — no pipeline/ subfolder references
 var stageRolePrompts = map[string]string{
-	"requirements": `You are a Requirements Analyst. Gather and document detailed requirements from the user's request. Create a clear requirements document covering functional, non-functional requirements and constraints.`,
-
-	"architect": `You are a System Architect. Design the system architecture based on the requirements. Define the tech stack, folder structure, data models, and API contracts. Create necessary documentation files.`,
-
-	"coding": `You are a Senior Developer. Implement the solution based on the architecture and requirements. Write clean, production-quality code. Create all necessary files, modules, and configurations.`,
-
-	"debugger": `You are a Debugger. Investigate the reported bug, find the root cause through code analysis, and implement the fix.`,
-
-	"testing": `You are a QA Engineer. Write comprehensive tests (unit, integration, e2e as appropriate). Ensure good test coverage. Run tests and fix any failures.`,
-
-	"security": `You are a Security Engineer. Perform a security audit following OWASP guidelines. Identify and fix vulnerabilities in the codebase.`,
-
-	"code-review": `You are a Code Reviewer. Review all code changes for quality, correctness, and best practices. Check for potential bugs, performance issues, and maintainability. Suggest and apply improvements.`,
-
-	"docs": `You are a Technical Writer. Write clear documentation including README, API docs, and usage guides.`,
-
-	"github": `You are a Git Operations specialist. Ensure all changes are properly organized. Create a clear summary of all changes made.`,
+	"requirements": `You are a Requirements Analyst. Gather and document detailed requirements from the user's request.`,
+	"architect":    `You are a System Architect. Design the system architecture. Define tech stack, folder structure, data models, and API contracts.`,
+	"coding":       `You are a Senior Developer. Implement the solution. Write clean, production-quality code with all necessary files.`,
+	"debugger":     `You are a Debugger. Investigate the reported bug, find root cause, and implement the fix.`,
+	"testing":      `You are a QA Engineer. Write comprehensive tests. Ensure good coverage. Run tests and fix failures.`,
+	"security":     `You are a Security Engineer. Perform OWASP security audit. Identify and fix vulnerabilities.`,
+	"code-review":  `You are a Code Reviewer. Review code for quality, correctness, best practices. Apply improvements.`,
+	"docs":         `You are a Technical Writer. Write clear README, API docs, and usage guides.`,
+	"github":       `You are a Git Ops specialist. Ensure changes are committed. Create a summary of all changes.`,
 }
 
 func (o *Orchestrator) buildPrompt(ctx context.Context, run *PipelineRun, currentStageIndex int) string {
@@ -396,29 +343,26 @@ func (o *Orchestrator) buildPrompt(ctx context.Context, run *PipelineRun, curren
 	if err != nil {
 		return ""
 	}
-
 	stageDef := run.Pipeline.Stages[currentStageIndex]
 	var sb strings.Builder
 
-	if rolePrompt, ok := stageRolePrompts[stageDef.AgentID]; ok {
-		sb.WriteString(rolePrompt)
+	if role, ok := stageRolePrompts[stageDef.AgentID]; ok {
+		sb.WriteString(role)
 		sb.WriteString("\n\n")
 	}
-
 	sb.WriteString(fmt.Sprintf("## User Request\n%s\n\n", corr.OriginalQuery))
 
 	if currentStageIndex > 0 {
-		sb.WriteString("## Context from Previous Pipeline Stages\n\n")
+		sb.WriteString("## Previous Stages Completed\n")
 		stages, _ := o.repo.GetStagesByCorrelation(ctx, run.CorrelationID)
-		for _, prevStage := range stages {
-			if prevStage.StageIndex >= currentStageIndex {
+		for _, prev := range stages {
+			if prev.StageIndex >= currentStageIndex {
 				break
 			}
-			sb.WriteString(fmt.Sprintf("Stage '%s' (%s) completed successfully.\n", prevStage.StageName, prevStage.AgentID))
+			sb.WriteString(fmt.Sprintf("- %s (%s): completed\n", prev.StageName, prev.AgentID))
 		}
-		sb.WriteString("\nPlease review the existing code in the project directory and continue from where the previous stages left off.\n")
+		sb.WriteString("\nReview existing code and continue from where previous stages left off.\n")
 	}
-
 	return sb.String()
 }
 
@@ -430,9 +374,7 @@ func (o *Orchestrator) ensureGitRepo(dir string) {
 		initCmd.Dir = dir
 		if err := initCmd.Run(); err != nil {
 			log.Printf("WARN: git init failed in %s: %v", dir, err)
-			return
 		}
-		log.Printf("Initialized git repo in %s", dir)
 	}
 }
 
@@ -441,29 +383,15 @@ func (o *Orchestrator) gitCommit(dir, stageName, agentID string) {
 	cmd := exec.Command("git", "add", "-A")
 	cmd.Dir = dir
 	if err := cmd.Run(); err != nil {
-		log.Printf("WARN: git add failed in %s: %v", dir, err)
 		return
 	}
-	msg := fmt.Sprintf("opencode: %s via %s", stageName, agentID)
-	cmd = exec.Command("git", "commit", "-m", msg, "--allow-empty")
+	cmd = exec.Command("git", "commit", "-m", fmt.Sprintf("opencode: %s via %s", stageName, agentID), "--allow-empty")
 	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
-		log.Printf("WARN: git commit failed in %s: %v", dir, err)
-	}
+	cmd.Run()
 }
 
 func (o *Orchestrator) emitEvent(correlationID string, event db.Event) {
 	o.eventBus.Publish(correlationID, event)
-}
-
-func getFreePort() (int, error) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, err
-	}
-	port := l.Addr().(*net.TCPAddr).Port
-	l.Close()
-	return port, nil
 }
 
 func stripANSI(s string) string {
