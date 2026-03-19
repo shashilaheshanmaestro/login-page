@@ -208,14 +208,24 @@ export default function NewPipelineSlideOver({
                       {classified.reason}
                     </p>
 
-                    {/* Stages preview */}
+                    {/* Stages — click to toggle */}
+                    <p className="text-[10px] text-text-muted mb-2 uppercase tracking-wider">
+                      Click stages to enable/disable
+                    </p>
                     <div className="flex flex-wrap items-center gap-2">
                       {classified.stages.map((s, i) => (
                         <div key={i} className="flex items-center gap-1.5">
-                          <span className="text-xs px-2 py-1 rounded-md bg-bg-tertiary text-text-primary font-mono">
+                          <button
+                            onClick={() => toggleStage(s.agentId)}
+                            className={`text-xs px-2.5 py-1.5 rounded-md font-mono transition-all cursor-pointer ${
+                              enabledStages[s.agentId]
+                                ? 'bg-accent-indigo/15 text-accent-indigo border border-accent-indigo/30'
+                                : 'bg-bg-tertiary/50 text-text-muted line-through border border-transparent opacity-50'
+                            }`}
+                          >
                             {s.agentId}
-                          </span>
-                          {i < classified.stages.length - 1 && (
+                          </button>
+                          {i < classified.stages.length - 1 && enabledStages[s.agentId] && (
                             <ArrowRight className="w-3 h-3 text-text-muted" />
                           )}
                         </div>
@@ -236,7 +246,8 @@ export default function NewPipelineSlideOver({
                     disabled={
                       !customerId ||
                       !projectDir ||
-                      startMutation.isPending
+                      startMutation.isPending ||
+                      !Object.values(enabledStages).some(Boolean)
                     }
                     className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-accent-indigo text-white text-sm font-medium hover:bg-accent-indigo/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >

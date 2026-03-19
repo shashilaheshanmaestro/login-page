@@ -151,7 +151,6 @@ function resetGame() {
   });
 
   overlay.classList.add('hidden');
-  statusEl.className = 'status x-turn';
   updateStatus();
 }
 
@@ -169,6 +168,12 @@ function clearScores() {
 cells.forEach((cell) => {
   cell.addEventListener('click', () => {
     handleCellClick(Number(cell.dataset.index));
+  });
+  cell.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleCellClick(Number(cell.dataset.index));
+    }
   });
 });
 

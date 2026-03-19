@@ -25,23 +25,23 @@
       </div>
     </div>
 
-    <div class="status" id="status">Player X's turn</div>
+    <div class="status" id="status" aria-live="polite" aria-atomic="true">Player X's turn</div>
 
-    <div class="board" id="board">
-      <div class="cell" data-index="0"></div>
-      <div class="cell" data-index="1"></div>
-      <div class="cell" data-index="2"></div>
-      <div class="cell" data-index="3"></div>
-      <div class="cell" data-index="4"></div>
-      <div class="cell" data-index="5"></div>
-      <div class="cell" data-index="6"></div>
-      <div class="cell" data-index="7"></div>
-      <div class="cell" data-index="8"></div>
+    <div class="board" id="board" role="grid" aria-label="Tic Tac Toe board">
+      <div class="cell" data-index="0" role="gridcell" aria-label="Row 1, Column 1" tabindex="0"></div>
+      <div class="cell" data-index="1" role="gridcell" aria-label="Row 1, Column 2" tabindex="0"></div>
+      <div class="cell" data-index="2" role="gridcell" aria-label="Row 1, Column 3" tabindex="0"></div>
+      <div class="cell" data-index="3" role="gridcell" aria-label="Row 2, Column 1" tabindex="0"></div>
+      <div class="cell" data-index="4" role="gridcell" aria-label="Row 2, Column 2" tabindex="0"></div>
+      <div class="cell" data-index="5" role="gridcell" aria-label="Row 2, Column 3" tabindex="0"></div>
+      <div class="cell" data-index="6" role="gridcell" aria-label="Row 3, Column 1" tabindex="0"></div>
+      <div class="cell" data-index="7" role="gridcell" aria-label="Row 3, Column 2" tabindex="0"></div>
+      <div class="cell" data-index="8" role="gridcell" aria-label="Row 3, Column 3" tabindex="0"></div>
     </div>
 
     <div class="controls">
-      <button class="btn btn-reset" id="btn-reset">New Game</button>
-      <button class="btn btn-clear" id="btn-clear">Clear Scores</button>
+      <button class="btn btn-reset" id="btn-reset" aria-label="Start a new game">New Game</button>
+      <button class="btn btn-clear" id="btn-clear" aria-label="Clear all scores">Clear Scores</button>
     </div>
   </div>
 

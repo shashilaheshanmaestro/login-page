@@ -1,25 +1,8 @@
 {
-  "name": "tic-toe-neww",
+  "name": "tic-tac-toe",
   "version": "1.0.0",
-  "description": "",
-  "main": "game.js",
-  "scripts": {
-    "test": "jest --coverage",
-    "test:watch": "jest --watch"
-  },
-  "jest": {
-    "testEnvironment": "jsdom",
-    "testMatch": ["**/tests/**/*.test.js"],
-    "coverageDirectory": "coverage",
-    "collectCoverageFrom": ["game.js", "game.logic.js"]
-  },
+  "description": "A simple Tic Tac Toe game built with HTML, CSS, and JavaScript.",
   "keywords": [],
   "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "devDependencies": {
-    "@jest/globals": "^30.3.0",
-    "jest": "^30.3.0",
-    "jest-environment-jsdom": "^30.3.0"
-  }
+  "license": "ISC"
 }
