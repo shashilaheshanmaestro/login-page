@@ -50,6 +50,9 @@ type Pipeline struct {
 	GitBranch         string             `bson:"gitBranch" json:"gitBranch"`
 	LinearProjectID   string             `bson:"linearProjectId,omitempty" json:"linearProjectId,omitempty"`
 	GithubPRUrl       string             `bson:"githubPrUrl,omitempty" json:"githubPrUrl,omitempty"`
+	GithubRepoUrl     string             `bson:"githubRepoUrl,omitempty" json:"githubRepoUrl,omitempty"`
+	LinearTasks       string             `bson:"linearTasks,omitempty" json:"linearTasks,omitempty"`
+	DeployUrl         string             `bson:"deployUrl,omitempty" json:"deployUrl,omitempty"`
 	CreatedAt         time.Time          `bson:"createdAt" json:"createdAt"`
 	UpdatedAt         time.Time          `bson:"updatedAt" json:"updatedAt"`
 }

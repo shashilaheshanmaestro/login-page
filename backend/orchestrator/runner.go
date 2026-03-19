@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -74,6 +75,7 @@ func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
 
 	os.MkdirAll(run.Dir, 0755)
 	o.ensureGitRepo(run.Dir)
+	o.checkoutFeatureBranch(run.Dir, run.CorrelationID)
 
 	var seqCounter int64
 
@@ -321,7 +323,15 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 		return fmt.Errorf("stage %s failed: %w", stageDef.Name, err)
 	}
 
-	o.gitCommit(run.Dir, stageDef.Name, stageDef.AgentID)
+	o.gitCommit(run.Dir, stageDef.AgentID)
+
+	// Capture metadata from special stages
+	if stageDef.AgentID == "task-breakdown" {
+		o.captureLinearTasks(ctx, run)
+	}
+	if stageDef.AgentID == "deploy" {
+		o.captureDeployInfo(ctx, run)
+	}
 
 	o.repo.UpdateStage(ctx, stage.ID, bson.M{
 		"status": "completed", "completedAt": stageEnd, "durationMs": durationMs,
@@ -340,44 +350,110 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 var stageRolePrompts = map[string]string{
 	"requirements": `You are a Requirements Analyst.
 TASK: Analyze the user request and output a clear requirements document as text.
-OUTPUT: Print your requirements document to the conversation. Cover functional requirements, non-functional requirements, and constraints.
-IMPORTANT: Do NOT create any files. Do NOT write any code. Only analyze and output text.`,
+OUTPUT: Print your requirements document covering functional, non-functional requirements, and constraints.
+IMPORTANT: Do NOT create any files. Do NOT write any code. Only output text.`,
 
 	"architect": `You are a System Architect.
-TASK: Design the system architecture for the user's request and output the design as text.
-OUTPUT: Print your architecture document covering: tech stack choices, folder structure, data models, API contracts, and key design decisions.
-IMPORTANT: Do NOT create any files. Do NOT write any code. Do NOT implement anything. Only design and output your architecture plan as text. The next stage (coding) will handle all implementation.`,
+TASK: Design the system architecture and output the design as text.
+OUTPUT: Print your architecture document covering: tech stack, folder structure, data models, API contracts, key decisions.
+IMPORTANT: Do NOT create any files. Do NOT write code. Only output your architecture plan. The coding stage will implement it.`,
+
+	"task-breakdown": `You are a Task Planner and Project Manager.
+TASK: Break the architecture/requirements into discrete implementation tasks and create Linear issues for each.
+
+STEPS:
+1. Read the architecture from previous stage output.
+2. Break the work into 3-8 concrete implementation tasks (e.g., "Set up project structure", "Implement game logic", "Add styling and UI").
+3. For EACH task, use the Linear MCP tool to create an issue with:
+   - Clear title
+   - Description with acceptance criteria
+   - Time estimate in the description (e.g., "Estimated: 30 minutes")
+4. After creating all issues, write a JSON file at .opencode/linear-tasks.json:
+   {"tasks": [{"issueId": "ISSUE-123", "title": "Task title", "estimate": "30min"}, ...]}
+5. Print a summary table of all created tasks.
+
+IMPORTANT: You MUST write .opencode/linear-tasks.json — later stages depend on it. If Linear MCP is not available, still create the JSON file with placeholder IDs.`,
 
 	"coding": `You are a Senior Developer.
-TASK: Implement the complete solution from scratch based on the user's request and any architecture from previous stages.
-OUTPUT: Create all necessary files with clean, production-quality code. Use the write tool to create every file needed.
-IMPORTANT: You MUST create all files. Do NOT assume anything is already built. Implement everything completely.`,
+TASK: Implement the complete solution from scratch.
+OUTPUT: Create all necessary files with clean, production-quality code.
+
+If .opencode/linear-tasks.json exists, implement tasks in the listed order. After completing each task's code, use the Linear MCP tool to update that issue's status to "Done" (if Linear is available).
+
+IMPORTANT: You MUST create all files. Implement everything completely.`,
 
 	"debugger": `You are a Debugger.
-TASK: Investigate the reported bug, find the root cause through code analysis, and implement the fix.
-OUTPUT: Read the relevant code, identify the issue, and use edit/write tools to fix it.`,
+TASK: Investigate the reported bug, find root cause, and implement the fix.
+OUTPUT: Read code, identify the issue, fix it. If Linear tasks exist, update the relevant issue.`,
 
 	"testing": `You are a QA Engineer.
-TASK: Write comprehensive tests for the existing code in this project.
-OUTPUT: Create test files with good coverage. Run the tests and fix any failures.
-IMPORTANT: Read the existing code first, then write tests for it.`,
+TASK: Write comprehensive tests for the existing code.
+OUTPUT: Create test files with good coverage. Run tests and fix failures.
+If .opencode/linear-tasks.json exists, update any testing-related Linear issues to "Done" when complete.`,
 
 	"security": `You are a Security Engineer.
-TASK: Perform a security audit of the existing code following OWASP guidelines.
-OUTPUT: Identify vulnerabilities and fix them using edit tools. Print a summary of findings.`,
+TASK: Perform OWASP security audit. Identify and fix vulnerabilities.
+OUTPUT: Fix issues and print a summary of findings.`,
 
 	"code-review": `You are a Code Reviewer.
-TASK: Review all code in this project for quality, correctness, and best practices.
-OUTPUT: Print your review findings. If you find issues, fix them using edit tools.`,
+TASK: Review all code for quality, correctness, best practices. Apply improvements.
+OUTPUT: Print findings and fix issues. If Linear tasks exist, update review-related issues.`,
 
 	"docs": `You are a Technical Writer.
-TASK: Write documentation for this project.
-OUTPUT: Create a README.md and any other relevant docs using write tools.`,
+TASK: Write documentation — README.md, API docs, usage guides.
+OUTPUT: Create doc files using write tools.`,
 
-	"github": `You are a Git Ops specialist.
-TASK: Review all changes in this project and create a summary.
-OUTPUT: Print a summary of what was built/changed across all pipeline stages.
-IMPORTANT: Do NOT run git commands. Just summarize the work done.`,
+	"deploy": `You are a DevOps Engineer specializing in Railway deployments.
+TASK: Deploy this project to Railway using the Railway MCP tools and return the public URL.
+
+STEPS:
+1. First, examine the project to understand what type of app it is (static HTML, Node.js, Python, Go, etc.).
+2. If the project needs a Dockerfile or railway.json and doesn't have one, create it:
+   - For static HTML/JS/CSS sites: create a Dockerfile that serves with nginx or a simple static server
+   - For Node.js apps: ensure package.json has a "start" script
+   - For other stacks: create appropriate config
+3. Use the Railway MCP tools to:
+   a. Create a new project (name it after the folder name)
+   b. Create a service within that project
+   c. Deploy the service from the local directory or from the GitHub repo if one was created in a previous stage
+   d. Set up a public domain for the service
+4. Wait for the deployment to complete and retrieve the public URL.
+5. Write the deployment info to .opencode/deploy-info.json:
+   {"projectId": "...", "serviceId": "...", "url": "https://...", "status": "deployed"}
+6. Print the public URL prominently.
+
+IMPORTANT: The final output MUST include the public URL. If Railway MCP tools are not available, print instructions for manual deployment instead.`,
+
+	"github": `You are a Git and GitHub Operations specialist.
+TASK: Create a GitHub repository, push all code, and open a pull request.
+
+STEPS:
+1. Use the GitHub MCP tool to create a NEW repository. Name it after the project folder. Make it public.
+2. Run these git commands in the terminal:
+   - git remote add origin <repo-clone-url> (use the URL from step 1)
+   - git push -u origin HEAD
+3. Use the GitHub MCP tool to create a Pull Request:
+   - From the current branch to "main"
+   - Title: a clear summary of what was built
+   - Body: list all stages completed, key features, and any Linear issue references from .opencode/linear-tasks.json
+4. Print the PR URL.
+
+IMPORTANT: Complete ALL steps. If GitHub MCP is not available, print what commands would be needed.`,
+}
+
+// Meaningful commit messages per stage
+var stageCommitMessages = map[string]string{
+	"requirements":   "docs: add requirements analysis",
+	"architect":      "docs: add system architecture design",
+	"task-breakdown": "chore: add task breakdown and Linear issues",
+	"coding":         "feat: implement solution",
+	"debugger":       "fix: apply bug fix",
+	"testing":        "test: add test suite",
+	"security":       "security: apply security audit fixes",
+	"code-review":    "refactor: apply code review improvements",
+	"docs":           "docs: add project documentation",
+	"github":         "chore: finalize for PR",
+	"deploy":         "chore: add deployment config",
 }
 
 func (o *Orchestrator) buildPrompt(ctx context.Context, run *PipelineRun, currentStageIndex int) string {
@@ -403,16 +479,63 @@ func (o *Orchestrator) buildPrompt(ctx context.Context, run *PipelineRun, curren
 			}
 			sb.WriteString(fmt.Sprintf("- %s (%s): completed\n", prev.StageName, prev.AgentID))
 		}
-		sb.WriteString("\nReview existing code and continue from where previous stages left off.\n")
+		sb.WriteString("\nReview existing code and continue from where previous stages left off.\n\n")
 	}
+
+	// Inject Linear tasks context if available
+	linearTasksPath := filepath.Join(run.Dir, ".opencode", "linear-tasks.json")
+	if data, err := os.ReadFile(linearTasksPath); err == nil {
+		sb.WriteString("## Linear Tasks\n")
+		sb.WriteString("These Linear issues were created for this project. Reference and update them as you work.\n```json\n")
+		sb.WriteString(string(data))
+		sb.WriteString("\n```\n\n")
+	}
+
+	// Inject deploy info if available (for github stage to reference in PR)
+	deployInfoPath := filepath.Join(run.Dir, ".opencode", "deploy-info.json")
+	if data, err := os.ReadFile(deployInfoPath); err == nil {
+		sb.WriteString("## Deployment Info\n")
+		sb.WriteString("This project has been deployed. Include the URL in PR description.\n```json\n")
+		sb.WriteString(string(data))
+		sb.WriteString("\n```\n\n")
+	}
+
 	return sb.String()
+}
+
+func (o *Orchestrator) captureLinearTasks(ctx context.Context, run *PipelineRun) {
+	tasksPath := filepath.Join(run.Dir, ".opencode", "linear-tasks.json")
+	data, err := os.ReadFile(tasksPath)
+	if err != nil {
+		log.Printf("[%s] No .opencode/linear-tasks.json found", run.CorrelationID[:12])
+		return
+	}
+	log.Printf("[%s] Captured Linear tasks: %s", run.CorrelationID[:12], string(data))
+	o.repo.UpdatePipeline(ctx, run.CorrelationID, bson.M{"linearTasks": string(data)})
+}
+
+func (o *Orchestrator) captureDeployInfo(ctx context.Context, run *PipelineRun) {
+	deployPath := filepath.Join(run.Dir, ".opencode", "deploy-info.json")
+	data, err := os.ReadFile(deployPath)
+	if err != nil {
+		log.Printf("[%s] No .opencode/deploy-info.json found", run.CorrelationID[:12])
+		return
+	}
+	log.Printf("[%s] Captured deploy info: %s", run.CorrelationID[:12], string(data))
+	// Extract URL from JSON
+	var info struct {
+		URL string `json:"url"`
+	}
+	if json.Unmarshal(data, &info) == nil && info.URL != "" {
+		o.repo.UpdatePipeline(ctx, run.CorrelationID, bson.M{"deployUrl": info.URL})
+	}
 }
 
 func (o *Orchestrator) ensureGitRepo(dir string) {
 	check := exec.Command("git", "rev-parse", "--git-dir")
 	check.Dir = dir
 	if err := check.Run(); err != nil {
-		initCmd := exec.Command("git", "init")
+		initCmd := exec.Command("git", "init", "-b", "main")
 		initCmd.Dir = dir
 		if err := initCmd.Run(); err != nil {
 			log.Printf("WARN: git init failed in %s: %v", dir, err)
@@ -420,14 +543,38 @@ func (o *Orchestrator) ensureGitRepo(dir string) {
 	}
 }
 
-func (o *Orchestrator) gitCommit(dir, stageName, agentID string) {
+func (o *Orchestrator) checkoutFeatureBranch(dir, correlationID string) {
+	// Ensure there's at least one commit on main
+	check := exec.Command("git", "rev-parse", "HEAD")
+	check.Dir = dir
+	if err := check.Run(); err != nil {
+		cmd := exec.Command("git", "commit", "--allow-empty", "-m", "Initial commit")
+		cmd.Dir = dir
+		cmd.Run()
+	}
+
+	branchName := fmt.Sprintf("feature/opencode-%s", correlationID[:12])
+	cmd := exec.Command("git", "checkout", "-B", branchName)
+	cmd.Dir = dir
+	if err := cmd.Run(); err != nil {
+		log.Printf("WARN: git checkout -B %s failed: %v", branchName, err)
+	} else {
+		log.Printf("On branch %s in %s", branchName, dir)
+	}
+}
+
+func (o *Orchestrator) gitCommit(dir, agentID string) {
 	o.ensureGitRepo(dir)
 	cmd := exec.Command("git", "add", "-A")
 	cmd.Dir = dir
 	if err := cmd.Run(); err != nil {
 		return
 	}
-	cmd = exec.Command("git", "commit", "-m", fmt.Sprintf("opencode: %s via %s", stageName, agentID), "--allow-empty")
+	msg := stageCommitMessages[agentID]
+	if msg == "" {
+		msg = fmt.Sprintf("opencode: %s", agentID)
+	}
+	cmd = exec.Command("git", "commit", "-m", msg, "--allow-empty")
 	cmd.Dir = dir
 	cmd.Run()
 }

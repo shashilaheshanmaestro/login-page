@@ -31,10 +31,12 @@ var Templates = map[string]*Template{
 		MinTier:         "pro",
 		Stages: []StageDef{
 			{Name: "Architecture", AgentID: "architect", OutputFile: "architecture.md"},
+			{Name: "Task Breakdown", AgentID: "task-breakdown", OutputFile: "task-breakdown.md"},
 			{Name: "Implementation", AgentID: "coding", OutputFile: "implementation-report.md"},
 			{Name: "QA & Testing", AgentID: "testing", OutputFile: "test-report.md"},
 			{Name: "Code Review", AgentID: "code-review", OutputFile: "review-report.md"},
 			{Name: "GitHub", AgentID: "github", OutputFile: "github-report.md"},
+			{Name: "Deploy", AgentID: "deploy", OutputFile: "deploy-report.md"},
 		},
 	},
 	"code-review-only": {
@@ -72,11 +74,13 @@ var Templates = map[string]*Template{
 		Stages: []StageDef{
 			{Name: "Requirements", AgentID: "requirements", OutputFile: "requirements.md"},
 			{Name: "Architecture", AgentID: "architect", OutputFile: "architecture.md"},
+			{Name: "Task Breakdown", AgentID: "task-breakdown", OutputFile: "task-breakdown.md"},
 			{Name: "Implementation", AgentID: "coding", OutputFile: "implementation-report.md"},
 			{Name: "QA & Testing", AgentID: "testing", OutputFile: "test-report.md"},
 			{Name: "Security Audit", AgentID: "security", OutputFile: "security-audit.md"},
 			{Name: "Code Review", AgentID: "code-review", OutputFile: "review-report.md"},
 			{Name: "GitHub", AgentID: "github", OutputFile: "github-report.md"},
+			{Name: "Deploy", AgentID: "deploy", OutputFile: "deploy-report.md"},
 		},
 	},
 }

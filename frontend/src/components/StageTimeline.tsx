@@ -6,6 +6,7 @@ import { formatDuration } from '../lib/utils'
 const agentIcons: Record<string, string> = {
   requirements: '📋',
   architect: '🏗️',
+  'task-breakdown': '📊',
   coding: '💻',
   debugger: '🔍',
   testing: '🧪',
@@ -13,6 +14,7 @@ const agentIcons: Record<string, string> = {
   'code-review': '👀',
   docs: '📝',
   github: '🐙',
+  deploy: '🚀',
 }
 
 const statusIcons: Record<string, React.ReactNode> = {

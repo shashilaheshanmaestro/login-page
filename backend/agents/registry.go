@@ -16,13 +16,15 @@ var Registry = map[string]AgentDef{
 	"security":     {ID: "security", Role: "Security Engineer", Model: "claude-opus-4-5", Description: "OWASP audit, vulnerability fixes"},
 	"code-review":  {ID: "code-review", Role: "Code Reviewer", Model: "claude-sonnet-4-5", Description: "PR review, quality scoring"},
 	"docs":         {ID: "docs", Role: "Technical Writer", Model: "claude-haiku-4-5", Description: "README, API docs, guides"},
-	"github":       {ID: "github", Role: "Git Ops", Model: "claude-sonnet-4-5", Description: "Git ops, PRs, merges"},
+	"github":         {ID: "github", Role: "Git Ops", Model: "claude-sonnet-4-5", Description: "Git ops, PRs, merges"},
+	"task-breakdown": {ID: "task-breakdown", Role: "Task Planner", Model: "claude-sonnet-4-5", Description: "Break work into Linear issues with estimates"},
+	"deploy":         {ID: "deploy", Role: "DevOps Engineer", Model: "claude-sonnet-4-5", Description: "Deploy to Railway and get public URL"},
 }
 
 // TierAccess defines which agents each tier can use
 var TierAccess = map[string][]string{
-	"vip": {"requirements", "architect", "coding", "debugger", "testing", "security", "code-review", "docs", "github"},
-	"pro": {"architect", "coding", "code-review"},
+	"vip": {"requirements", "architect", "task-breakdown", "coding", "debugger", "testing", "security", "code-review", "docs", "github", "deploy"},
+	"pro": {"architect", "task-breakdown", "coding", "code-review", "deploy"},
 }
 
 func GetAgentsForTier(tier string) []AgentDef {
