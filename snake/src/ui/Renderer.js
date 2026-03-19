@@ -2,10 +2,10 @@ import { CELL_SIZE, CANVAS_W, CANVAS_H, GRID_COLS, GRID_ROWS, COLORS, STATE } fr
 
 export class Renderer {
   constructor(canvas) {
-    this.canvas  = canvas;
-    this.ctx     = canvas.getContext('2d');
-    canvas.width  = CANVAS_W;
-    canvas.height = CANVAS_H;
+    this.canvas       = canvas;
+    this.ctx          = canvas.getContext('2d');
+    canvas.width      = CANVAS_W;
+    canvas.height     = CANVAS_H;
   }
 
   clear() {
@@ -36,32 +36,32 @@ export class Renderer {
 
   drawSnake(segments) {
     segments.forEach((seg, i) => {
-      const x = seg.x * CELL_SIZE;
-      const y = seg.y * CELL_SIZE;
+      const x   = seg.x * CELL_SIZE;
+      const y   = seg.y * CELL_SIZE;
       const pad = 1;
+      const r   = i === 0 ? 5 : 3;
 
       this.ctx.fillStyle = i === 0 ? COLORS.snakeHead : COLORS.snakeBody;
-      this.ctx.beginPath();
-      this.ctx.roundRect(x + pad, y + pad, CELL_SIZE - pad * 2, CELL_SIZE - pad * 2, i === 0 ? 5 : 3);
-      this.ctx.fill();
+      this._roundRect(x + pad, y + pad, CELL_SIZE - pad * 2, CELL_SIZE - pad * 2, r);
     });
   }
 
   drawFood(pos, frameCount) {
-    const x = pos.x * CELL_SIZE;
-    const y = pos.y * CELL_SIZE;
+    const x  = pos.x * CELL_SIZE;
+    const y  = pos.y * CELL_SIZE;
     const pulse = Math.sin(frameCount * 0.12) * 2; // ±2px glow pulse
-    const r = CELL_SIZE / 2 - 2 + pulse;
+    const r  = CELL_SIZE / 2 - 2 + pulse;
     const cx = x + CELL_SIZE / 2;
     const cy = y + CELL_SIZE / 2;
 
-    // Glow
-    const grd = this.ctx.createRadialGradient(cx, cy, 0, cx, cy, r + 4);
-    grd.addColorStop(0, COLORS.food);
-    grd.addColorStop(1, 'transparent');
+    // Glow halo
+    const grd = this.ctx.createRadialGradient(cx, cy, 0, cx, cy, r + 6);
+    grd.addColorStop(0,   COLORS.food);
+    grd.addColorStop(0.5, COLORS.foodGlow);
+    grd.addColorStop(1,   'transparent');
     this.ctx.fillStyle = grd;
     this.ctx.beginPath();
-    this.ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
+    this.ctx.arc(cx, cy, r + 6, 0, Math.PI * 2);
     this.ctx.fill();
 
     // Solid dot
@@ -72,49 +72,95 @@ export class Renderer {
   }
 
   drawHUD(score, highScore) {
-    this.ctx.fillStyle = COLORS.hudText;
-    this.ctx.font      = 'bold 16px monospace';
-    this.ctx.textAlign = 'left';
-    this.ctx.fillText(`Score: ${score}`, 10, 20);
-    this.ctx.textAlign = 'right';
-    this.ctx.fillText(`Best: ${highScore}`, CANVAS_W - 10, 20);
+    const ctx = this.ctx;
+    ctx.fillStyle = COLORS.hudText;
+    ctx.font      = 'bold 15px monospace';
+
+    ctx.textAlign    = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`Score: ${score}`, 10, 8);
+
+    ctx.textAlign = 'right';
+    ctx.fillText(`Best: ${highScore}`, CANVAS_W - 10, 8);
+
+    ctx.textBaseline = 'alphabetic'; // reset
   }
 
   drawOverlay(state, score) {
     const ctx = this.ctx;
+
+    // Semi-transparent backdrop
     ctx.fillStyle = COLORS.overlayBg;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-    ctx.textAlign  = 'center';
-    ctx.fillStyle  = COLORS.snakeHead;
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'middle';
 
     if (state === STATE.IDLE) {
-      ctx.font = 'bold 48px monospace';
-      ctx.fillText('SNAKE', CANVAS_W / 2, CANVAS_H / 2 - 40);
-      ctx.font = '20px monospace';
+      ctx.fillStyle = COLORS.snakeHead;
+      ctx.font      = 'bold 52px monospace';
+      ctx.fillText('SNAKE', CANVAS_W / 2, CANVAS_H / 2 - 50);
+
       ctx.fillStyle = COLORS.hudText;
-      ctx.fillText('Press Space or Enter to start', CANVAS_W / 2, CANVAS_H / 2 + 10);
-      ctx.font = '14px monospace';
-      ctx.fillText('Arrow keys / WASD to move  |  P to pause', CANVAS_W / 2, CANVAS_H / 2 + 45);
+      ctx.font      = '20px monospace';
+      ctx.fillText('Press Space or Enter to start', CANVAS_W / 2, CANVAS_H / 2 + 8);
+
+      ctx.font      = '14px monospace';
+      ctx.fillStyle = '#888';
+      ctx.fillText('Arrow keys / WASD  ·  P to pause', CANVAS_W / 2, CANVAS_H / 2 + 44);
     }
 
     if (state === STATE.PAUSED) {
-      ctx.font = 'bold 40px monospace';
-      ctx.fillText('PAUSED', CANVAS_W / 2, CANVAS_H / 2 - 20);
-      ctx.font = '20px monospace';
+      ctx.fillStyle = COLORS.snakeHead;
+      ctx.font      = 'bold 44px monospace';
+      ctx.fillText('PAUSED', CANVAS_W / 2, CANVAS_H / 2 - 24);
+
       ctx.fillStyle = COLORS.hudText;
-      ctx.fillText('Press P or Space to resume', CANVAS_W / 2, CANVAS_H / 2 + 25);
+      ctx.font      = '20px monospace';
+      ctx.fillText('Press P or Space to resume', CANVAS_W / 2, CANVAS_H / 2 + 24);
     }
 
     if (state === STATE.DEAD) {
-      ctx.font = 'bold 40px monospace';
       ctx.fillStyle = COLORS.food;
-      ctx.fillText('GAME OVER', CANVAS_W / 2, CANVAS_H / 2 - 40);
-      ctx.font = '22px monospace';
+      ctx.font      = 'bold 44px monospace';
+      ctx.fillText('GAME OVER', CANVAS_W / 2, CANVAS_H / 2 - 48);
+
       ctx.fillStyle = COLORS.hudText;
-      ctx.fillText(`Score: ${score}`, CANVAS_W / 2, CANVAS_H / 2 + 5);
-      ctx.font = '18px monospace';
-      ctx.fillText('Press Enter or R to restart', CANVAS_W / 2, CANVAS_H / 2 + 40);
+      ctx.font      = '24px monospace';
+      ctx.fillText(`Score: ${score}`, CANVAS_W / 2, CANVAS_H / 2 + 2);
+
+      ctx.font      = '18px monospace';
+      ctx.fillStyle = '#aaa';
+      ctx.fillText('Enter or R to restart', CANVAS_W / 2, CANVAS_H / 2 + 40);
     }
+
+    ctx.textBaseline = 'alphabetic'; // reset
+  }
+
+  // ─── Private helpers ─────────────────────────────────────────────────────────
+
+  /**
+   * Draws a filled rounded rectangle.
+   * Uses the native ctx.roundRect() when available, falls back to manual arcs.
+   */
+  _roundRect(x, y, w, h, r) {
+    const ctx = this.ctx;
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(x, y, w, h, r);
+    } else {
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+    ctx.fill();
   }
 }
