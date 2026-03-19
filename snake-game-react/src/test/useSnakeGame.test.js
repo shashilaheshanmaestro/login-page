@@ -459,15 +459,28 @@ describe('useSnakeGame', () => {
       const { result } = renderHook(() => useSnakeGame());
       startGame(result);
 
-      // Spy on Math.random to force food to appear directly in front of snake
-      // Snake head is at (10,10) moving RIGHT → next position is (11,10)
+      // The snake starts at (10,10) heading RIGHT; next head will be (11,10).
+      // We need to set the food to (11,10) AFTER startGame so the initial random
+      // food placement doesn't consume our mock values.
+      // We do this by overriding the food position via the setState inside tick.
+      // Instead: mock Math.random so that getRandomFood called inside the tick
+      // (which only runs AFTER the snake eats and needs a new food position)
+      // returns a safe value. We still need the food at (11,10) to be eaten.
+      // 
+      // The cleanest approach: spy on Math.random BEFORE startGame so the initial
+      // food is placed at (11,10), then the first tick eats it.
       const foodSpy = vi.spyOn(Math, 'random')
-        .mockReturnValueOnce(11 / GRID_SIZE)  // x = 11
-        .mockReturnValueOnce(10 / GRID_SIZE); // y = 10
+        // startGame calls getInitialState → getRandomFood (x then y for initial food)
+        .mockReturnValueOnce(11 / GRID_SIZE)  // initial food x = 11
+        .mockReturnValueOnce(10 / GRID_SIZE)  // initial food y = 10
+        // After eating, getRandomFood is called again for new food placement
+        .mockReturnValue(0.25);               // new food at (5,5) area
 
-      // Advance one tick — snake moves to (11,10) and eats the food
-      advanceTicks(1);
+      startGame(result);
       foodSpy.mockRestore();
+
+      // Advance one tick — snake head moves to (11,10) which is where food is
+      advanceTicks(1);
 
       // Score should be 10 * 1 = 10
       expect(result.current.score).toBe(10);
@@ -475,14 +488,16 @@ describe('useSnakeGame', () => {
 
     it('snake grows by 1 when food is eaten', () => {
       const { result } = renderHook(() => useSnakeGame());
-      startGame(result);
 
       const foodSpy = vi.spyOn(Math, 'random')
         .mockReturnValueOnce(11 / GRID_SIZE)
-        .mockReturnValueOnce(10 / GRID_SIZE);
+        .mockReturnValueOnce(10 / GRID_SIZE)
+        .mockReturnValue(0.25);
+
+      startGame(result);
+      foodSpy.mockRestore();
 
       advanceTicks(1);
-      foodSpy.mockRestore();
 
       expect(result.current.snake.length).toBe(4);
     });
