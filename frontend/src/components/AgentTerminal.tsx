@@ -85,7 +85,10 @@ function groupEvents(events: PipelineEvent[]): Block[] {
     mdBuffer = ''
   }
 
-  for (const evt of events) {
+  for (let idx = 0; idx < events.length; idx++) {
+    const evt = events[idx]
+    const isLast = idx === events.length - 1
+
     if (evt.eventType === 'stage_start') {
       flushMd()
       blocks.push({
@@ -112,10 +115,24 @@ function groupEvents(events: PipelineEvent[]): Block[] {
           : ''
         blocks.push({ type: 'tool', name, detail, seq: evt.sequenceNumber })
       } else if (evt.source === 'system') {
+        const text = evt.line ?? ''
+        // "Agent thinking" — only show if it's the very last event (still thinking)
+        if (text.includes('Agent thinking')) {
+          if (isLast) {
+            flushMd()
+            blocks.push({ type: 'system', text, seq: evt.sequenceNumber })
+          }
+          // Otherwise skip — it's just noise between tool calls
+          continue
+        }
+        // "Step done" with reason "tool-calls" — skip, tool block already shows this
+        if (text.includes('Step done') && text.includes('tool-calls')) {
+          continue
+        }
         flushMd()
         blocks.push({
           type: 'system',
-          text: evt.line ?? '',
+          text,
           seq: evt.sequenceNumber,
         })
       } else {
@@ -204,7 +221,7 @@ function ToolBlock({ name, detail }: { name: string; detail: string }) {
       {detail && (
         <span className="text-text-muted truncate">{detail}</span>
       )}
-      <Loader2 className="w-3 h-3 text-accent-amber/50 animate-spin ml-auto flex-shrink-0" />
+      <CheckCircle2 className="w-3 h-3 text-accent-amber/40 ml-auto flex-shrink-0" />
     </div>
   )
 }
