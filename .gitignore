@@ -1,0 +1,10 @@
+# Backend
+backend/opencode-sdlc
+backend/.env
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# OS
+.DS_Store

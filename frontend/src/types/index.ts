@@ -1,0 +1,100 @@
+export interface Customer {
+  id: string
+  customerId: string
+  name: string
+  tier: 'vip' | 'pro'
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Pipeline {
+  id: string
+  correlationId: string
+  customerId: string
+  tier: string
+  pipelineTemplate: string
+  projectDir: string
+  status: PipelineStatus
+  currentStageIndex: number
+  totalStages: number
+  pausedAt?: string
+  resumedAt?: string
+  completedAt?: string
+  errorAt?: string
+  errorMessage?: string
+  gitBranch: string
+  linearProjectId?: string
+  githubPrUrl?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type PipelineStatus = 'queued' | 'running' | 'paused' | 'done' | 'error'
+
+export interface StageInfo {
+  index: number
+  name: string
+  agent: string
+  status: 'pending' | 'running' | 'completed' | 'error' | 'paused'
+  durationMs?: number
+}
+
+export interface PipelineEvent {
+  correlationId: string
+  sequenceNumber: number
+  eventType: EventType
+  stageIndex: number
+  stageName?: string
+  agentId: string
+  source?: 'stdout' | 'stderr'
+  line?: string
+  timestamp: string
+  totalStages?: number
+  durationMs?: number
+  outputFile?: string
+  pausedAfterStage?: number
+  message?: string
+  githubPrUrl?: string
+  totalDurationMs?: number
+}
+
+export type EventType =
+  | 'pipeline_start'
+  | 'stage_start'
+  | 'output'
+  | 'stage_done'
+  | 'pipeline_paused'
+  | 'pipeline_resumed'
+  | 'pipeline_done'
+  | 'pipeline_error'
+  | 'system'
+
+export interface ClassifyResult {
+  pipeline: string
+  confidence: number
+  reason: string
+  stages: { name: string; agentId: string }[]
+}
+
+export interface AgentDef {
+  id: string
+  role: string
+  model: string
+  description: string
+}
+
+export interface PipelineStats {
+  active: number
+  paused: number
+  completedToday: number
+  totalDone: number
+  errors: number
+}
+
+export interface StartPipelineResponse {
+  correlationId: string
+  pipeline: string
+  stages: string[]
+  confidence: number
+  streamUrl: string
+}
