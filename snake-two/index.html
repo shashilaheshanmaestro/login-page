@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snake Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Snake</h1>
+      <div class="score-board">
+        <div class="score-item">
+          <span class="score-label">Score</span>
+          <span class="score-value" id="score">0</span>
+        </div>
+        <div class="score-item">
+          <span class="score-label">Best</span>
+          <span class="score-value" id="high-score">0</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="game-wrapper">
+        <canvas id="game-canvas" width="400" height="400"></canvas>
+
+        <div class="overlay" id="overlay">
+          <div class="overlay-content">
+            <h2 id="overlay-title">Snake</h2>
+            <p id="overlay-message">Use arrow keys or WASD to move</p>
+            <button id="start-btn" class="btn">Start Game</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-hint">
+        <span>Arrow Keys / WASD &mdash; Move</span>
+        <span>P &mdash; Pause</span>
+        <span>R &mdash; Restart</span>
+      </div>
+
+      <!-- Mobile controls -->
+      <div class="mobile-controls">
+        <div class="mobile-row">
+          <button class="mobile-btn" data-dir="UP" aria-label="Up">&#9650;</button>
+        </div>
+        <div class="mobile-row">
+          <button class="mobile-btn" data-dir="LEFT" aria-label="Left">&#9668;</button>
+          <button class="mobile-btn" data-dir="DOWN" aria-label="Down">&#9660;</button>
+          <button class="mobile-btn" data-dir="RIGHT" aria-label="Right">&#9658;</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
