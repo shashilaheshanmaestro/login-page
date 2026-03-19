@@ -1,25 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // ────────────────────────────────────────────────────────────────────────────
-// Mock axios BEFORE importing anything that depends on it.
-// vi.mock is hoisted to the top of the file by Vitest. We cannot reference
-// outer variables inside the factory because they haven't been initialised yet.
-// Instead, we return a captured instance from the factory and expose it via
-// a module-level variable that we set in the factory.
+// Use vi.hoisted() so the mock instance is available inside the vi.mock factory.
+// vi.mock() calls are hoisted to the very top of the file by Vitest; any
+// module-level variable declared with const/let is NOT available inside the
+// factory. vi.hoisted() runs its callback during the hoisting phase, so the
+// returned value IS available inside the vi.mock factory.
 // ────────────────────────────────────────────────────────────────────────────
 
-// Shared mock function — populated inside vi.mock factory
-const mockAxiosInstance = { get: vi.fn() };
-
-vi.mock('axios', () => {
-  return {
-    default: {
-      create: vi.fn(() => mockAxiosInstance),
-    },
-  };
+const { mockAxiosInstance } = vi.hoisted(() => {
+  return { mockAxiosInstance: { get: vi.fn() } };
 });
 
-// Import AFTER vi.mock so the module uses our mocked axios.create
+vi.mock('axios', () => ({
+  default: {
+    create: vi.fn(() => mockAxiosInstance),
+  },
+}));
+
+// Import AFTER vi.mock so the module picks up our mocked axios.create
 import { weatherApi } from '../services/weatherApi';
 
 // ────────────────────────────────────────────────────────────────────────────
