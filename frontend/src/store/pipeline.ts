@@ -41,12 +41,16 @@ export const usePipelineStore = create<PipelineStore>((set, get) => ({
 
   initPipeline: (correlationId, stages) => {
     const pipelines = new Map(get().pipelines)
+    const existing = pipelines.get(correlationId)
+    // Merge: keep existing events/stageEvents but always update stages from API
     pipelines.set(correlationId, {
-      status: 'running',
+      status: existing?.status ?? 'running',
       stages,
-      events: [],
-      stageEvents: new Map(),
-      lastSeq: 0,
+      events: existing?.events ?? [],
+      stageEvents: existing?.stageEvents ?? new Map(),
+      lastSeq: existing?.lastSeq ?? 0,
+      totalDurationMs: existing?.totalDurationMs,
+      githubPrUrl: existing?.githubPrUrl,
     })
     set({ pipelines })
   },

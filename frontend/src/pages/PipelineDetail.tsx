@@ -41,10 +41,10 @@ export default function PipelineDetail() {
   )
 
   useEffect(() => {
-    if (statusData && correlationId && !storeState) {
+    if (statusData && correlationId) {
       initPipeline(correlationId, statusData.stages)
     }
-  }, [statusData, correlationId, storeState, initPipeline])
+  }, [statusData, correlationId, initPipeline])
 
   // Connect WebSocket
   usePipelineStream(correlationId ?? null)

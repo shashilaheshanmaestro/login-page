@@ -1,0 +1,67 @@
+/* ─── Reset & Base ─────────────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #0f0f1a;
+  color: #eaeaea;
+  font-family: 'Courier New', monospace;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ─── Layout ───────────────────────────────────────────────────────────────── */
+#app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+h1 {
+  font-size: 1.6rem;
+  letter-spacing: 0.3em;
+  color: #4ecca3;
+  text-transform: uppercase;
+}
+
+/* ─── Canvas wrapper ───────────────────────────────────────────────────────── */
+#canvas-wrapper {
+  position: relative;
+  line-height: 0; /* remove inline-block gap */
+  border: 2px solid #4ecca3;
+  border-radius: 4px;
+  box-shadow: 0 0 24px rgba(78, 204, 163, 0.25);
+}
+
+canvas {
+  display: block;
+  /* Canvas is fixed 600×600; scale down on small screens */
+  max-width: 100vw;
+  max-height: 80dvh;
+  width: 600px;
+  height: 600px;
+  touch-action: none; /* prevent scroll on swipe */
+}
+
+/* ─── Controls hint ────────────────────────────────────────────────────────── */
+#controls {
+  font-size: 0.75rem;
+  color: #555;
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* ─── Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  h1 { font-size: 1.1rem; }
+  #controls { display: none; }
+}
