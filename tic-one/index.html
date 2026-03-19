@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ambient Tic Tac Toe</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="container">
+    <h1 class="title">Tic Tac Toe</h1>
+
+    <div class="scoreboard">
+      <div class="score-card player-score">
+        <span class="score-label">You (X)</span>
+        <span class="score-value" id="player-score">0</span>
+      </div>
+      <div class="score-card draws-score">
+        <span class="score-label">Draws</span>
+        <span class="score-value" id="draws-score">0</span>
+      </div>
+      <div class="score-card cpu-score">
+        <span class="score-label">CPU (O)</span>
+        <span class="score-value" id="cpu-score">0</span>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <span id="status-message">Your turn</span>
+    </div>
+
+    <div class="board-wrapper">
+      <div class="board" id="board">
+        <div class="cell" data-index="0"></div>
+        <div class="cell" data-index="1"></div>
+        <div class="cell" data-index="2"></div>
+        <div class="cell" data-index="3"></div>
+        <div class="cell" data-index="4"></div>
+        <div class="cell" data-index="5"></div>
+        <div class="cell" data-index="6"></div>
+        <div class="cell" data-index="7"></div>
+        <div class="cell" data-index="8"></div>
+      </div>
+      <div class="win-line" id="win-line"></div>
+    </div>
+
+    <button class="btn-restart" id="restart-btn">New Game</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
