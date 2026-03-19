@@ -77,10 +77,7 @@ export default function PipelineDetail() {
     'queued'
 
   // Get events for the active tab
-  const activeEvents = useMemo(
-    () => storeState?.stageEvents.get(activeTab) ?? [],
-    [storeState?.stageEvents, activeTab]
-  )
+  const activeEvents = storeState?.stageEvents[activeTab] ?? []
 
   // Auto-switch to running stage
   useEffect(() => {

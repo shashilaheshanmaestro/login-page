@@ -5,133 +5,126 @@ interface PipelineState {
   status: PipelineStatus
   stages: StageInfo[]
   events: PipelineEvent[]
-  stageEvents: Map<number, PipelineEvent[]>
+  // Use a plain object instead of Map for React-friendly immutability
+  stageEvents: Record<number, PipelineEvent[]>
   lastSeq: number
   totalDurationMs?: number
   githubPrUrl?: string
 }
 
 interface PipelineStore {
-  pipelines: Map<string, PipelineState>
-  activeCorrelationId: string | null
+  pipelines: Record<string, PipelineState>
 
-  setActiveCorrelation: (id: string | null) => void
   initPipeline: (correlationId: string, stages: StageInfo[]) => void
   processEvent: (correlationId: string, event: PipelineEvent) => void
   getState: (correlationId: string) => PipelineState | undefined
-
-  notifications: Notification[]
-  addNotification: (n: Notification) => void
-  dismissNotification: (id: string) => void
-}
-
-interface Notification {
-  id: string
-  type: 'success' | 'error' | 'info' | 'warning'
-  message: string
-  timestamp: number
 }
 
 export const usePipelineStore = create<PipelineStore>((set, get) => ({
-  pipelines: new Map(),
-  activeCorrelationId: null,
-  notifications: [],
-
-  setActiveCorrelation: (id) => set({ activeCorrelationId: id }),
+  pipelines: {},
 
   initPipeline: (correlationId, stages) => {
-    const pipelines = new Map(get().pipelines)
-    const existing = pipelines.get(correlationId)
-    // Merge: keep existing events/stageEvents but always update stages from API
-    pipelines.set(correlationId, {
-      status: existing?.status ?? 'running',
-      stages,
-      events: existing?.events ?? [],
-      stageEvents: existing?.stageEvents ?? new Map(),
-      lastSeq: existing?.lastSeq ?? 0,
-      totalDurationMs: existing?.totalDurationMs,
-      githubPrUrl: existing?.githubPrUrl,
+    const existing = get().pipelines[correlationId]
+    set({
+      pipelines: {
+        ...get().pipelines,
+        [correlationId]: {
+          status: existing?.status ?? 'running',
+          stages,
+          events: existing?.events ?? [],
+          stageEvents: existing?.stageEvents ?? {},
+          lastSeq: existing?.lastSeq ?? 0,
+          totalDurationMs: existing?.totalDurationMs,
+          githubPrUrl: existing?.githubPrUrl,
+        },
+      },
     })
-    set({ pipelines })
   },
 
   processEvent: (correlationId, event) => {
-    const pipelines = new Map(get().pipelines)
-    const state = pipelines.get(correlationId) || {
+    const prev = get().pipelines[correlationId] || {
       status: 'running' as PipelineStatus,
       stages: [],
       events: [],
-      stageEvents: new Map<number, PipelineEvent[]>(),
+      stageEvents: {} as Record<number, PipelineEvent[]>,
       lastSeq: 0,
     }
 
-    // Deduplicate by sequenceNumber
-    if (event.sequenceNumber <= state.lastSeq) {
-      return // Already processed
-    }
+    // Deduplicate
+    if (event.sequenceNumber <= prev.lastSeq) return
 
-    // Update lastSeq
-    state.lastSeq = event.sequenceNumber
+    // New events array
+    const events = [...prev.events, event]
 
-    // Add event to general list
-    state.events = [...state.events, event]
-
-    // Route to stage-specific events
+    // New stageEvents object (immutable update)
+    let stageEvents = prev.stageEvents
     if (event.stageIndex !== undefined) {
-      const stageEvts = state.stageEvents.get(event.stageIndex) || []
-      state.stageEvents.set(event.stageIndex, [...stageEvts, event])
+      const existing = prev.stageEvents[event.stageIndex] || []
+      stageEvents = {
+        ...prev.stageEvents,
+        [event.stageIndex]: [...existing, event],
+      }
     }
 
-    // Process event type
+    // Update stages
+    let stages = prev.stages
     switch (event.eventType) {
       case 'stage_start': {
-        const stages = [...state.stages]
-        const idx = stages.findIndex((s) => s.index === event.stageIndex)
-        if (idx >= 0) {
-          stages[idx] = { ...stages[idx], status: 'running' }
-        }
-        state.stages = stages
+        stages = stages.map((s) =>
+          s.index === event.stageIndex ? { ...s, status: 'running' as const } : s
+        )
         break
       }
       case 'stage_done': {
-        const stages = [...state.stages]
-        const idx = stages.findIndex((s) => s.index === event.stageIndex)
-        if (idx >= 0) {
-          stages[idx] = {
-            ...stages[idx],
-            status: event.message?.includes('failed') ? 'error' : 'completed',
-            durationMs: event.durationMs,
-          }
-        }
-        state.stages = stages
+        stages = stages.map((s) =>
+          s.index === event.stageIndex
+            ? {
+                ...s,
+                status: (event.message?.includes('error') ? 'error' : 'completed') as 'error' | 'completed',
+                durationMs: event.durationMs,
+              }
+            : s
+        )
         break
       }
+    }
+
+    // Update status
+    let status = prev.status
+    let totalDurationMs = prev.totalDurationMs
+    let githubPrUrl = prev.githubPrUrl
+    switch (event.eventType) {
       case 'pipeline_paused':
-        state.status = 'paused'
+        status = 'paused'
         break
       case 'pipeline_resumed':
-        state.status = 'running'
+        status = 'running'
         break
       case 'pipeline_done':
-        state.status = 'done'
-        state.totalDurationMs = event.totalDurationMs
-        state.githubPrUrl = event.githubPrUrl
+        status = 'done'
+        totalDurationMs = event.totalDurationMs
+        githubPrUrl = event.githubPrUrl
         break
       case 'pipeline_error':
-        state.status = 'error'
+        status = 'error'
         break
     }
 
-    pipelines.set(correlationId, { ...state })
-    set({ pipelines })
+    set({
+      pipelines: {
+        ...get().pipelines,
+        [correlationId]: {
+          status,
+          stages,
+          events,
+          stageEvents,
+          lastSeq: event.sequenceNumber,
+          totalDurationMs,
+          githubPrUrl,
+        },
+      },
+    })
   },
 
-  getState: (correlationId) => get().pipelines.get(correlationId),
-
-  addNotification: (n) =>
-    set((s) => ({ notifications: [...s.notifications, n] })),
-  dismissNotification: (id) =>
-    set((s) => ({
-      notifications: s.notifications.filter((n) => n.id !== id),
-    })),
+  getState: (correlationId) => get().pipelines[correlationId],
 }))

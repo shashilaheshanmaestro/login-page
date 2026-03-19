@@ -87,23 +87,19 @@ func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
 	startTime := time.Now()
 
 	for i := run.CurrentStage; i < len(run.Pipeline.Stages); i++ {
-		if run.PauseFlag.Load() {
+		if ctx.Err() != nil || run.PauseFlag.Load() {
+			// If paused, save state so we can resume later
+			bgCtx := context.Background()
 			run.Status = "paused"
-			o.repo.UpdatePipeline(ctx, run.CorrelationID, bson.M{
+			o.repo.UpdatePipeline(bgCtx, run.CorrelationID, bson.M{
 				"status": "paused", "currentStageIndex": i, "pausedAt": time.Now(),
 			})
-			o.repo.UpdateCorrelationStatus(ctx, run.CorrelationID, "paused")
+			o.repo.UpdateCorrelationStatus(bgCtx, run.CorrelationID, "paused")
 			pausedAfter := i - 1
 			o.emitEvent(run.CorrelationID, db.Event{
 				CorrelationID: run.CorrelationID, EventType: "pipeline_paused",
 				SequenceNumber:   atomic.AddInt64(&seqCounter, 1), Timestamp: time.Now(),
 				PausedAfterStage: &pausedAfter, Message: "Pipeline paused.",
-			})
-			return
-		}
-		if ctx.Err() != nil {
-			o.repo.UpdatePipeline(ctx, run.CorrelationID, bson.M{
-				"status": "error", "errorMessage": "cancelled", "errorAt": time.Now(),
 			})
 			return
 		}
@@ -114,11 +110,26 @@ func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
 		o.semPool.Release(run.Tier)
 
 		if err != nil {
+			// If error was caused by pause, treat as pause not error
+			if run.PauseFlag.Load() {
+				bgCtx := context.Background()
+				run.Status = "paused"
+				o.repo.UpdatePipeline(bgCtx, run.CorrelationID, bson.M{
+					"status": "paused", "currentStageIndex": i, "pausedAt": time.Now(),
+				})
+				o.repo.UpdateCorrelationStatus(bgCtx, run.CorrelationID, "paused")
+				o.emitEvent(run.CorrelationID, db.Event{
+					CorrelationID: run.CorrelationID, EventType: "pipeline_paused",
+					SequenceNumber: atomic.AddInt64(&seqCounter, 1), Timestamp: time.Now(),
+					Message: "Pipeline paused mid-stage.",
+				})
+				return
+			}
 			run.Status = "error"
-			o.repo.UpdatePipeline(ctx, run.CorrelationID, bson.M{
+			o.repo.UpdatePipeline(context.Background(), run.CorrelationID, bson.M{
 				"status": "error", "errorMessage": err.Error(), "errorAt": time.Now(),
 			})
-			o.repo.UpdateCorrelationStatus(ctx, run.CorrelationID, "error")
+			o.repo.UpdateCorrelationStatus(context.Background(), run.CorrelationID, "error")
 			o.emitEvent(run.CorrelationID, db.Event{
 				CorrelationID: run.CorrelationID, EventType: "pipeline_error",
 				SequenceNumber: atomic.AddInt64(&seqCounter, 1), Timestamp: time.Now(),

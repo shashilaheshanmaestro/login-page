@@ -79,6 +79,10 @@ func (o *Orchestrator) PausePipeline(correlationID string) error {
 	}
 	run := val.(*PipelineRun)
 	run.PauseFlag.Store(true)
+	// Cancel the context to kill the running opencode subprocess immediately
+	if run.CancelFunc != nil {
+		run.CancelFunc()
+	}
 	return nil
 }
 
