@@ -25,10 +25,11 @@ func NewPipelineHandler(orch *orchestrator.Orchestrator, cls *classifier.Classif
 // POST /pipeline/start
 func (h *PipelineHandler) Start(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		CustomerID    string  `json:"customerId"`
-		Query         string  `json:"query"`
-		ProjectDir    string  `json:"projectDir"`
-		ForcePipeline *string `json:"forcePipeline"`
+		CustomerID    string   `json:"customerId"`
+		Query         string   `json:"query"`
+		ProjectDir    string   `json:"projectDir"`
+		ForcePipeline *string  `json:"forcePipeline"`
+		CustomStages  []string `json:"customStages"` // optional: override which agent stages to run
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
