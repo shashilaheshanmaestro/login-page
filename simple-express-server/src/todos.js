@@ -30,7 +30,8 @@ function getAll() {
  * @returns {Object|null}
  */
 function getById(id) {
-  return todos.find((t) => t.id === id) || null;
+  const todo = todos.find((t) => t.id === id);
+  return todo ? { ...todo } : null;
 }
 
 /**

@@ -13,8 +13,8 @@ router.get('/', (req, res) => {
 // GET /todos/:id – get a single todo
 router.get('/:id', (req, res) => {
   const id = parseInt(req.params.id, 10);
-  if (isNaN(id)) {
-    return res.status(400).json({ error: 'id must be a number' });
+  if (isNaN(id) || String(id) !== req.params.id) {
+    return res.status(400).json({ error: 'id must be a positive integer' });
   }
 
   const todo = store.getById(id);
@@ -40,8 +40,8 @@ router.post('/', (req, res) => {
 // PUT /todos/:id – update a todo
 router.put('/:id', (req, res) => {
   const id = parseInt(req.params.id, 10);
-  if (isNaN(id)) {
-    return res.status(400).json({ error: 'id must be a number' });
+  if (isNaN(id) || String(id) !== req.params.id) {
+    return res.status(400).json({ error: 'id must be a positive integer' });
   }
 
   const { title, completed } = req.body;
@@ -76,8 +76,8 @@ router.put('/:id', (req, res) => {
 // DELETE /todos/:id – delete a todo
 router.delete('/:id', (req, res) => {
   const id = parseInt(req.params.id, 10);
-  if (isNaN(id)) {
-    return res.status(400).json({ error: 'id must be a number' });
+  if (isNaN(id) || String(id) !== req.params.id) {
+    return res.status(400).json({ error: 'id must be a positive integer' });
   }
 
   const deleted = store.remove(id);
