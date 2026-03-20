@@ -1,0 +1,19 @@
+{
+  "name": "claude-code-landing",
+  "version": "1.0.0",
+  "description": "Elegant modern landing page for Claude Code - AI coding agent",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": ["claude", "ai", "coding-agent", "landing-page"],
+  "author": "Claude Code",
+  "license": "MIT"
+}
