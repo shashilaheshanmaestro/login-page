@@ -117,6 +117,18 @@ describe('GET /todos/:id', () => {
     expect(res.body).toHaveProperty('error');
   });
 
+  test('returns 400 for id of zero', async () => {
+    const res = await request(app).get('/todos/0');
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error');
+  });
+
+  test('returns 400 for negative id', async () => {
+    const res = await request(app).get('/todos/-1');
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error');
+  });
+
   test('404 error body contains descriptive message', async () => {
     const res = await request(app).get('/todos/9999');
     expect(res.body.error).toMatch(/9999/);
