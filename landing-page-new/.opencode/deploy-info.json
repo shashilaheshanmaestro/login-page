@@ -1,8 +1,0 @@
-{
-  "projectId": "6d9c8fc0-48f4-47d3-9cf3-146212d5b064",
-  "serviceId": "d58344a3-cfcb-4ddc-a808-ac24f6cefcc8",
-  "deploymentId": "8b09a898-53dc-4e93-9e52-7c58cdf72dc2",
-  "url": "https://claude-code-landing-production.up.railway.app",
-  "status": "deployed",
-  "deployedAt": "2026-03-19T17:29:54.235Z"
-}
