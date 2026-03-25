@@ -1,0 +1,112 @@
+{
+  "tasks": [
+    {
+      "issueId": "TASK-001",
+      "title": "Set up NestJS backend project structure with in-memory JSON data layer",
+      "estimate": "45min",
+      "description": "Initialize NestJS project, configure modules, set up in-memory data service with JSON seed data for products, categories, suppliers, and transactions. Include CORS configuration for frontend communication.",
+      "acceptanceCriteria": [
+        "NestJS project bootstrapped with TypeScript",
+        "Folder structure: modules/products, modules/categories, modules/suppliers, modules/transactions, modules/dashboard",
+        "In-memory data store service with JSON seed data (20+ electronics products)",
+        "CORS enabled for frontend origin",
+        "Global validation pipes and exception filters configured",
+        "App runs on port 3000"
+      ]
+    },
+    {
+      "issueId": "TASK-002",
+      "title": "Implement backend REST API - Products, Categories, Suppliers modules",
+      "estimate": "60min",
+      "description": "Build full CRUD REST API endpoints for Products, Categories, and Suppliers using NestJS controllers, services, and DTOs. Products include stock tracking, low-stock alerts threshold.",
+      "acceptanceCriteria": [
+        "GET/POST/PUT/DELETE /products with filtering, search, pagination",
+        "GET/POST/PUT/DELETE /categories",
+        "GET/POST/PUT/DELETE /suppliers",
+        "Products have: id, name, sku, category, supplier, price, costPrice, quantity, minStockLevel, description, imageUrl, createdAt, updatedAt",
+        "Low stock query endpoint: GET /products/low-stock",
+        "Search products by name, sku, category",
+        "All DTOs with class-validator decorations"
+      ]
+    },
+    {
+      "issueId": "TASK-003",
+      "title": "Implement backend REST API - Inventory Transactions and Dashboard/Reports module",
+      "estimate": "45min",
+      "description": "Build inventory transaction tracking (stock-in, stock-out, adjustments) and dashboard/statistics endpoints providing KPIs like total inventory value, low stock count, recent activity.",
+      "acceptanceCriteria": [
+        "GET/POST /transactions - create and list inventory movements",
+        "Transaction types: STOCK_IN, STOCK_OUT, ADJUSTMENT, RETURN",
+        "Posting a transaction auto-updates product quantity",
+        "GET /dashboard/stats - total products, total value, low stock count, out of stock count",
+        "GET /dashboard/recent-activity - last 10 transactions",
+        "GET /dashboard/category-breakdown - product count and value per category",
+        "GET /reports/inventory-value - full inventory valuation report"
+      ]
+    },
+    {
+      "issueId": "TASK-004",
+      "title": "Set up React frontend project with Vite, Tailwind CSS, and shadcn/ui",
+      "estimate": "30min",
+      "description": "Bootstrap React+TypeScript project using Vite, configure Tailwind CSS, install and configure shadcn/ui component library, set up React Router for navigation, configure Axios for API calls, and create the base layout with sidebar navigation.",
+      "acceptanceCriteria": [
+        "Vite + React + TypeScript project initialized",
+        "Tailwind CSS v3 configured",
+        "shadcn/ui initialized with dark/light theme support",
+        "React Router v6 configured with route definitions",
+        "Axios instance configured with base URL from env variable",
+        "Base layout with collapsible sidebar, top navbar, and main content area",
+        "Sidebar links: Dashboard, Products, Categories, Suppliers, Transactions, Reports"
+      ]
+    },
+    {
+      "issueId": "TASK-005",
+      "title": "Implement Dashboard and Products pages in React frontend",
+      "estimate": "90min",
+      "description": "Build the Dashboard page with KPI cards and charts, and the full Products page with listing, search/filter, add/edit/delete product modal forms.",
+      "acceptanceCriteria": [
+        "Dashboard: KPI cards (Total Products, Total Value, Low Stock Alerts, Out of Stock)",
+        "Dashboard: Recent activity feed",
+        "Dashboard: Category breakdown chart (using recharts or similar)",
+        "Products page: data table with columns (SKU, Name, Category, Supplier, Price, Stock, Status)",
+        "Products table: search bar, category filter, stock status filter",
+        "Products table: pagination",
+        "Add/Edit product modal with form validation",
+        "Delete product with confirmation dialog",
+        "Low stock items highlighted in red/amber",
+        "Modern card-based or table UI using shadcn components"
+      ]
+    },
+    {
+      "issueId": "TASK-006",
+      "title": "Implement Categories, Suppliers, Transactions, and Reports pages",
+      "estimate": "90min",
+      "description": "Build remaining pages: Categories management, Suppliers management, Inventory Transactions page (with stock-in/out forms), and Reports/Inventory valuation page.",
+      "acceptanceCriteria": [
+        "Categories page: list, add, edit, delete categories with product count",
+        "Suppliers page: list, add, edit, delete suppliers with contact info",
+        "Transactions page: list all transactions with type badges, filterable by type/date",
+        "Transactions page: Stock-In form (select product, quantity, supplier, note)",
+        "Transactions page: Stock-Out / Adjustment form",
+        "Reports page: inventory valuation table (product, qty, unit cost, total value)",
+        "Reports page: export/print friendly layout",
+        "All pages responsive and consistent with shadcn/Tailwind styling"
+      ]
+    },
+    {
+      "issueId": "TASK-007",
+      "title": "Deploy NestJS backend and React frontend to Railway",
+      "estimate": "45min",
+      "description": "Deploy both backend and frontend applications to Railway. Configure environment variables, build commands, and ensure frontend is configured to talk to the deployed backend URL.",
+      "acceptanceCriteria": [
+        "Railway project created with two services: backend and frontend",
+        "Backend service: NestJS app deployed, health check endpoint responds",
+        "Frontend service: React app built and served (via vite preview or nginx/static)",
+        "FRONTEND_API_URL env var set on frontend pointing to backend Railway URL",
+        "CORS on backend updated to allow Railway frontend domain",
+        "Both services accessible via Railway-generated public URLs",
+        "End-to-end smoke test: can create a product via UI and see it in the list"
+      ]
+    }
+  ]
+}
