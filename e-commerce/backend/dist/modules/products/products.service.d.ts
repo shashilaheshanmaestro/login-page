@@ -1,0 +1,106 @@
+import { DataStoreService } from '../../common/data-store.service';
+import { CreateProductDto, UpdateProductDto } from './products.dto';
+export declare class ProductsService {
+    private dataStore;
+    constructor(dataStore: DataStoreService);
+    private enrich;
+    findAll(query?: string, categoryId?: string, status?: string, page?: number, limit?: number): {
+        data: {
+            category: import("../../common/interfaces").Category;
+            supplier: import("../../common/interfaces").Supplier;
+            status: string;
+            id: string;
+            name: string;
+            sku: string;
+            categoryId: string;
+            supplierId: string;
+            price: number;
+            costPrice: number;
+            quantity: number;
+            minStockLevel: number;
+            description: string;
+            imageUrl: string;
+            createdAt: string;
+            updatedAt: string;
+        }[];
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    };
+    findLowStock(): {
+        category: import("../../common/interfaces").Category;
+        supplier: import("../../common/interfaces").Supplier;
+        status: string;
+        id: string;
+        name: string;
+        sku: string;
+        categoryId: string;
+        supplierId: string;
+        price: number;
+        costPrice: number;
+        quantity: number;
+        minStockLevel: number;
+        description: string;
+        imageUrl: string;
+        createdAt: string;
+        updatedAt: string;
+    }[];
+    findOne(id: string): {
+        category: import("../../common/interfaces").Category;
+        supplier: import("../../common/interfaces").Supplier;
+        status: string;
+        id: string;
+        name: string;
+        sku: string;
+        categoryId: string;
+        supplierId: string;
+        price: number;
+        costPrice: number;
+        quantity: number;
+        minStockLevel: number;
+        description: string;
+        imageUrl: string;
+        createdAt: string;
+        updatedAt: string;
+    };
+    create(dto: CreateProductDto): {
+        category: import("../../common/interfaces").Category;
+        supplier: import("../../common/interfaces").Supplier;
+        status: string;
+        id: string;
+        name: string;
+        sku: string;
+        categoryId: string;
+        supplierId: string;
+        price: number;
+        costPrice: number;
+        quantity: number;
+        minStockLevel: number;
+        description: string;
+        imageUrl: string;
+        createdAt: string;
+        updatedAt: string;
+    };
+    update(id: string, dto: UpdateProductDto): {
+        category: import("../../common/interfaces").Category;
+        supplier: import("../../common/interfaces").Supplier;
+        status: string;
+        id: string;
+        name: string;
+        sku: string;
+        categoryId: string;
+        supplierId: string;
+        price: number;
+        costPrice: number;
+        quantity: number;
+        minStockLevel: number;
+        description: string;
+        imageUrl: string;
+        createdAt: string;
+        updatedAt: string;
+    };
+    remove(id: string): {
+        message: string;
+    };
+}
