@@ -48,9 +48,10 @@ export function useGameState() {
           }
 
           setMoveHistory(prev => [...prev, { player: PLAYERS.O, index: aiMove }])
-          setIsAiThinking(false)
           return boardCopy
         })
+        // Set thinking false after board update is scheduled
+        setIsAiThinking(false)
       }, 500 + Math.random() * 300)
     }
 
@@ -62,7 +63,6 @@ export function useGameState() {
   const handleCellClick = useCallback(
     (index) => {
       if (
-        board[index] !== null ||
         gameStatus !== 'playing' ||
         isAiThinking ||
         (gameMode === 'vs-ai' && currentPlayer === PLAYERS.O)
@@ -71,6 +71,9 @@ export function useGameState() {
       }
 
       setBoard(prevBoard => {
+        // Guard against clicking an already-filled cell (using latest board state)
+        if (prevBoard[index] !== null) return prevBoard
+
         const newBoard = [...prevBoard]
         newBoard[index] = currentPlayer
 
@@ -91,7 +94,7 @@ export function useGameState() {
         return newBoard
       })
     },
-    [board, currentPlayer, gameStatus, isAiThinking, gameMode]
+    [currentPlayer, gameStatus, isAiThinking, gameMode]
   )
 
   const resetGame = useCallback(() => {

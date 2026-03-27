@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 
 const DIFFICULTIES = ['easy', 'medium', 'hard']
 
@@ -9,7 +9,6 @@ export default function Controls({
   onGameModeChange,
   onReset,
   onResetScores,
-  gameStatus,
 }) {
   return (
     <motion.div
@@ -38,27 +37,30 @@ export default function Controls({
       </div>
 
       {/* Difficulty (only in vs-ai mode) */}
-      {gameMode === 'vs-ai' && (
-        <motion.div
-          className="controls__section"
-          initial={{ opacity: 0, x: -10 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -10 }}
-        >
-          <div className="controls__label">Difficulty</div>
-          <div className="toggle-group">
-            {DIFFICULTIES.map(d => (
-              <button
-                key={d}
-                className={`toggle-btn toggle-btn--diff ${difficulty === d ? 'toggle-btn--active' : ''} toggle-btn--${d}`}
-                onClick={() => onDifficultyChange(d)}
-              >
-                {d.charAt(0).toUpperCase() + d.slice(1)}
-              </button>
-            ))}
-          </div>
-        </motion.div>
-      )}
+      <AnimatePresence>
+        {gameMode === 'vs-ai' && (
+          <motion.div
+            className="controls__section"
+            initial={{ opacity: 0, height: 0, overflow: 'hidden' }}
+            animate={{ opacity: 1, height: 'auto', overflow: 'visible' }}
+            exit={{ opacity: 0, height: 0, overflow: 'hidden' }}
+            transition={{ duration: 0.2 }}
+          >
+            <div className="controls__label">Difficulty</div>
+            <div className="toggle-group">
+              {DIFFICULTIES.map(d => (
+                <button
+                  key={d}
+                  className={`toggle-btn toggle-btn--diff ${difficulty === d ? 'toggle-btn--active' : ''} toggle-btn--${d}`}
+                  onClick={() => onDifficultyChange(d)}
+                >
+                  {d.charAt(0).toUpperCase() + d.slice(1)}
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Action buttons */}
       <div className="controls__actions">

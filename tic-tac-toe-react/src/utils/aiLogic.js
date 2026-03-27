@@ -59,7 +59,7 @@ function minimax(board, depth, isMaximizing, alpha, beta) {
 
 /**
  * Get the best move for the AI
- * @param {Array} board
+ * @param {Array} board - board state (not mutated)
  * @param {string} difficulty - 'easy' | 'medium' | 'hard'
  * @returns {number} - index of the best move
  */
@@ -72,21 +72,22 @@ export function getBestMove(board, difficulty = 'hard') {
     return moves[Math.floor(Math.random() * moves.length)]
   }
 
-  // Medium: 50% chance of random move
+  // Medium: 40% chance of random move, otherwise play optimally
   if (difficulty === 'medium') {
     if (Math.random() < 0.4) {
       return moves[Math.floor(Math.random() * moves.length)]
     }
   }
 
-  // Hard: full minimax
+  // Hard (and medium fallthrough): full minimax on a copy to avoid mutating input
+  const boardCopy = [...board]
   let bestScore = -Infinity
   let bestMove = moves[0]
 
   for (const move of moves) {
-    board[move] = AI_PLAYER
-    const moveScore = minimax(board, 0, false, -Infinity, Infinity)
-    board[move] = null
+    boardCopy[move] = AI_PLAYER
+    const moveScore = minimax(boardCopy, 0, false, -Infinity, Infinity)
+    boardCopy[move] = null
     if (moveScore > bestScore) {
       bestScore = moveScore
       bestMove = move

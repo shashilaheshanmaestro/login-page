@@ -103,7 +103,6 @@ export default function App() {
           onGameModeChange={changeGameMode}
           onReset={resetGame}
           onResetScores={resetScores}
-          gameStatus={gameStatus}
         />
       </motion.main>
     </div>
