@@ -1,0 +1,53 @@
+{
+  "tasks": [
+    {
+      "issueId": "ALL-5",
+      "title": "Set up React project structure and tooling",
+      "estimate": "20min",
+      "priority": "Urgent",
+      "url": "https://linear.app/allion/issue/ALL-5/set-up-react-project-structure-and-tooling"
+    },
+    {
+      "issueId": "ALL-6",
+      "title": "Implement core game logic and state management",
+      "estimate": "30min",
+      "priority": "Urgent",
+      "url": "https://linear.app/allion/issue/ALL-6/implement-core-game-logic-and-state-management"
+    },
+    {
+      "issueId": "ALL-7",
+      "title": "Build AI opponent using minimax algorithm",
+      "estimate": "40min",
+      "priority": "High",
+      "url": "https://linear.app/allion/issue/ALL-7/build-ai-opponent-using-minimax-algorithm"
+    },
+    {
+      "issueId": "ALL-8",
+      "title": "Create animated game board and cell components",
+      "estimate": "60min",
+      "priority": "High",
+      "url": "https://linear.app/allion/issue/ALL-8/create-animated-game-board-and-cell-components"
+    },
+    {
+      "issueId": "ALL-9",
+      "title": "Design and implement beautiful UI with animations and theme",
+      "estimate": "60min",
+      "priority": "High",
+      "url": "https://linear.app/allion/issue/ALL-9/design-and-implement-beautiful-ui-with-animations-and-theme"
+    },
+    {
+      "issueId": "ALL-10",
+      "title": "Implement score tracking and game controls",
+      "estimate": "25min",
+      "priority": "Medium",
+      "url": "https://linear.app/allion/issue/ALL-10/implement-score-tracking-and-game-controls"
+    },
+    {
+      "issueId": "ALL-11",
+      "title": "Configure Railway deployment and production build",
+      "estimate": "20min",
+      "priority": "Medium",
+      "url": "https://linear.app/allion/issue/ALL-11/configure-railway-deployment-and-production-build"
+    }
+  ]
+}
