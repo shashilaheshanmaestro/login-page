@@ -47,6 +47,38 @@
       "url": "https://linear.app/allion/issue/ALL-25/write-unit-tests-for-loginform",
       "priority": "Low",
       "status": "Backlog"
+    },
+    {
+      "issueId": "ALL-26",
+      "title": "Configure Railway deployment for login-page app",
+      "estimate": "15min",
+      "url": "https://linear.app/allion/issue/ALL-26/configure-railway-deployment-for-login-page-app",
+      "priority": "Urgent",
+      "status": "Backlog"
+    },
+    {
+      "issueId": "ALL-27",
+      "title": "Add Nixpacks / static server config for Railway",
+      "estimate": "20min",
+      "url": "https://linear.app/allion/issue/ALL-27/add-nixpacks-static-server-config-for-railway",
+      "priority": "Urgent",
+      "status": "Backlog"
+    },
+    {
+      "issueId": "ALL-28",
+      "title": "Deploy login-page to Railway and generate public domain",
+      "estimate": "15min",
+      "url": "https://linear.app/allion/issue/ALL-28/deploy-login-page-to-railway-and-generate-public-domain",
+      "priority": "Urgent",
+      "status": "Backlog"
+    },
+    {
+      "issueId": "ALL-29",
+      "title": "Verify deployed app health and smoke test",
+      "estimate": "10min",
+      "url": "https://linear.app/allion/issue/ALL-29/verify-deployed-app-health-and-smoke-test",
+      "priority": "High",
+      "status": "Backlog"
     }
   ]
 }
