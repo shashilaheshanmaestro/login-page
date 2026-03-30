@@ -45,6 +45,7 @@ func main() {
 	streamHandler := handlers.NewStreamHandler(orch, cfg.WSHeartbeatInterval)
 	agentHandler := handlers.NewAgentHandler(repo)
 	customerHandler := handlers.NewCustomerHandler(repo)
+	openCodeHandler := handlers.NewOpenCodeHandler(cfg.OpenCodeConfigPath)
 
 	// Router for REST endpoints (will be wrapped with CORS)
 	api := mux.NewRouter()
@@ -57,12 +58,17 @@ func main() {
 	api.HandleFunc("/pipeline/status", pipelineHandler.Status).Methods("GET")
 	api.HandleFunc("/pipeline/list", pipelineHandler.List).Methods("GET")
 	api.HandleFunc("/pipeline/stats", pipelineHandler.Stats).Methods("GET")
+	api.HandleFunc("/pipeline/context", pipelineHandler.Context).Methods("POST")
 
-	// Classify
+	// Classify & clarify
 	api.HandleFunc("/classify", pipelineHandler.Classify).Methods("POST")
+	api.HandleFunc("/pipeline/clarify", pipelineHandler.Clarify).Methods("POST")
 
 	// Agents
 	api.HandleFunc("/agents/available", agentHandler.Available).Methods("GET")
+
+	// OpenCode config info (model, connected MCPs)
+	api.HandleFunc("/opencode/info", openCodeHandler.Info).Methods("GET")
 
 	// Customers
 	api.HandleFunc("/customers", customerHandler.List).Methods("GET")

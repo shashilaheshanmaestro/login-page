@@ -53,6 +53,13 @@ type Pipeline struct {
 	GithubRepoUrl     string             `bson:"githubRepoUrl,omitempty" json:"githubRepoUrl,omitempty"`
 	LinearTasks       string             `bson:"linearTasks,omitempty" json:"linearTasks,omitempty"`
 	DeployUrl         string             `bson:"deployUrl,omitempty" json:"deployUrl,omitempty"`
+	ContextNotes      []string           `bson:"contextNotes,omitempty" json:"contextNotes,omitempty"`
+	IsExistingProject bool               `bson:"isExistingProject,omitempty" json:"isExistingProject,omitempty"`
+	// Aggregate token usage and cost across all stages
+	TotalCost    float64 `bson:"totalCost,omitempty" json:"totalCost,omitempty"`
+	TotalTokens  int     `bson:"totalTokens,omitempty" json:"totalTokens,omitempty"`
+	InputTokens  int     `bson:"inputTokens,omitempty" json:"inputTokens,omitempty"`
+	OutputTokens int     `bson:"outputTokens,omitempty" json:"outputTokens,omitempty"`
 	CreatedAt         time.Time          `bson:"createdAt" json:"createdAt"`
 	UpdatedAt         time.Time          `bson:"updatedAt" json:"updatedAt"`
 }
@@ -75,7 +82,11 @@ type Stage struct {
 	CompletedAt       *time.Time         `bson:"completedAt,omitempty" json:"completedAt,omitempty"`
 	DurationMs        *int64             `bson:"durationMs,omitempty" json:"durationMs,omitempty"`
 	ErrorMessage      string             `bson:"errorMessage,omitempty" json:"errorMessage,omitempty"`
-	TokenCount        int                `bson:"tokenCount,omitempty" json:"tokenCount,omitempty"`
+	// Token usage and cost for this stage
+	Cost         float64 `bson:"cost,omitempty" json:"cost,omitempty"`
+	TotalTokens  int     `bson:"totalTokens,omitempty" json:"totalTokens,omitempty"`
+	InputTokens  int     `bson:"inputTokens,omitempty" json:"inputTokens,omitempty"`
+	OutputTokens int     `bson:"outputTokens,omitempty" json:"outputTokens,omitempty"`
 }
 
 // Event represents a single line of agent output or a lifecycle event

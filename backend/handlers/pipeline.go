@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"opencode-sdlc/classifier"
+	cls "opencode-sdlc/classifier"
 	"opencode-sdlc/db"
 	"opencode-sdlc/middleware"
 	"opencode-sdlc/orchestrator"
@@ -14,22 +14,23 @@ import (
 
 type PipelineHandler struct {
 	orch       *orchestrator.Orchestrator
-	classifier *classifier.Classifier
+	classifier *cls.Classifier
 	repo       *db.Repository
 }
 
-func NewPipelineHandler(orch *orchestrator.Orchestrator, cls *classifier.Classifier, repo *db.Repository) *PipelineHandler {
-	return &PipelineHandler{orch: orch, classifier: cls, repo: repo}
+func NewPipelineHandler(orch *orchestrator.Orchestrator, c *cls.Classifier, repo *db.Repository) *PipelineHandler {
+	return &PipelineHandler{orch: orch, classifier: c, repo: repo}
 }
 
 // POST /pipeline/start
 func (h *PipelineHandler) Start(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		CustomerID    string   `json:"customerId"`
-		Query         string   `json:"query"`
-		ProjectDir    string   `json:"projectDir"`
-		ForcePipeline *string  `json:"forcePipeline"`
-		CustomStages  []string `json:"customStages"` // optional: override which agent stages to run
+		CustomerID        string   `json:"customerId"`
+		Query             string   `json:"query"`
+		ProjectDir        string   `json:"projectDir"`
+		ForcePipeline     *string  `json:"forcePipeline"`
+		CustomStages      []string `json:"customStages"`
+		IsExistingProject bool     `json:"isExistingProject"` // build on top of an existing codebase
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
@@ -49,9 +50,9 @@ func (h *PipelineHandler) Start(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Classify query
-	var classResult *classifier.ClassifyResult
+	var classResult *cls.ClassifyResult
 	if req.ForcePipeline != nil && *req.ForcePipeline != "" {
-		classResult = &classifier.ClassifyResult{
+		classResult = &cls.ClassifyResult{
 			Pipeline:   *req.ForcePipeline,
 			Confidence: 1.0,
 			Reason:     "Manually selected",
@@ -89,7 +90,7 @@ func (h *PipelineHandler) Start(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Start the pipeline
-	if err := h.orch.StartPipeline(r.Context(), req.CustomerID, customer.Tier, correlationID, classResult.Pipeline, req.ProjectDir, req.CustomStages); err != nil {
+	if err := h.orch.StartPipeline(r.Context(), req.CustomerID, customer.Tier, correlationID, classResult.Pipeline, req.ProjectDir, req.CustomStages, req.IsExistingProject); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
@@ -120,7 +121,7 @@ func (h *PipelineHandler) Pause(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.orch.PausePipeline(req.CorrelationID); err != nil {
+	if err := h.orch.PausePipeline(r.Context(), req.CorrelationID); err != nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
@@ -197,14 +198,21 @@ func (h *PipelineHandler) Status(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"correlationId":    correlationID,
-		"pipeline":         pipeline.PipelineTemplate,
-		"status":           pipeline.Status,
+		"correlationId":     correlationID,
+		"pipeline":          pipeline.PipelineTemplate,
+		"status":            pipeline.Status,
 		"currentStageIndex": pipeline.CurrentStageIndex,
-		"totalStages":      pipeline.TotalStages,
-		"stages":           stageInfos,
-		"gitBranch":        pipeline.GitBranch,
-		"createdAt":        pipeline.CreatedAt,
+		"totalStages":       pipeline.TotalStages,
+		"stages":            stageInfos,
+		"gitBranch":         pipeline.GitBranch,
+		"isExistingProject": pipeline.IsExistingProject,
+		"createdAt":         pipeline.CreatedAt,
+		"usage": map[string]interface{}{
+			"totalCost":    pipeline.TotalCost,
+			"totalTokens":  pipeline.TotalTokens,
+			"inputTokens":  pipeline.InputTokens,
+			"outputTokens": pipeline.OutputTokens,
+		},
 	})
 }
 
@@ -252,6 +260,49 @@ func (h *PipelineHandler) Stats(w http.ResponseWriter, r *http.Request) {
 		"totalDone":      statusCounts["done"],
 		"errors":         statusCounts["error"],
 	})
+}
+
+// POST /pipeline/context
+func (h *PipelineHandler) Context(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		CorrelationID string `json:"correlationId"`
+		Note          string `json:"note"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		return
+	}
+	if req.CorrelationID == "" || req.Note == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "correlationId and note are required"})
+		return
+	}
+
+	if err := h.orch.AddContext(r.Context(), req.CorrelationID, req.Note); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"status":  "ok",
+		"message": "Context note added — will be injected into all subsequent stages",
+	})
+}
+
+// POST /pipeline/clarify — back-and-forth context gathering before starting a pipeline
+func (h *PipelineHandler) Clarify(w http.ResponseWriter, r *http.Request) {
+	var req cls.ClarifyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Query == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "query is required"})
+		return
+	}
+
+	result, err := h.classifier.Clarify(r.Context(), req)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, result)
 }
 
 // POST /classify

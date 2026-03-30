@@ -223,7 +223,7 @@ func (h *SlackHandler) handleQueryWithResponse(channelID, text, userID, response
 	})
 
 	// Start pipeline
-	err = h.orch.StartPipeline(ctx, customer.CustomerID, customer.Tier, correlationID, classResult.Pipeline, projectDir, classResult.Stages)
+	err = h.orch.StartPipeline(ctx, customer.CustomerID, customer.Tier, correlationID, classResult.Pipeline, projectDir, classResult.Stages, false)
 	if err != nil {
 		h.sendSlackMessage(channelID, fmt.Sprintf("❌ Failed to start pipeline: %s", err))
 		return

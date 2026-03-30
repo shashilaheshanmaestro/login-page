@@ -6,6 +6,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
@@ -232,18 +233,53 @@ func (r *Repository) SaveAgentOutput(ctx context.Context, ao *AgentOutput) error
 
 // ── Stats ──
 
+func (r *Repository) IncrementPipelineCost(ctx context.Context, correlationID string, cost float64, totalTokens, inputTokens, outputTokens int) error {
+	_, err := r.db.Pipelines.UpdateOne(ctx,
+		bson.M{"correlationId": correlationID},
+		bson.M{
+			"$inc": bson.M{
+				"totalCost":    cost,
+				"totalTokens":  totalTokens,
+				"inputTokens":  inputTokens,
+				"outputTokens": outputTokens,
+			},
+			"$set": bson.M{"updatedAt": time.Now()},
+		},
+	)
+	return err
+}
+
+func (r *Repository) AppendContextNote(ctx context.Context, correlationID, note string) error {
+	_, err := r.db.Pipelines.UpdateOne(ctx,
+		bson.M{"correlationId": correlationID},
+		bson.M{"$push": bson.M{"contextNotes": note}, "$set": bson.M{"updatedAt": time.Now()}},
+	)
+	return err
+}
+
 func (r *Repository) CountPipelinesByStatus(ctx context.Context, customerID string) (map[string]int64, error) {
-	stats := map[string]int64{}
-	for _, status := range []string{"running", "paused", "done", "error", "queued"} {
-		filter := bson.M{"status": status}
-		if customerID != "" {
-			filter["customerId"] = customerID
-		}
-		count, err := r.db.Pipelines.CountDocuments(ctx, filter)
-		if err != nil {
-			return nil, err
-		}
-		stats[status] = count
+	matchStage := bson.M{}
+	if customerID != "" {
+		matchStage["customerId"] = customerID
+	}
+	pipeline := mongo.Pipeline{
+		{{Key: "$match", Value: matchStage}},
+		{{Key: "$group", Value: bson.M{"_id": "$status", "count": bson.M{"$sum": 1}}}},
+	}
+	cursor, err := r.db.Pipelines.Aggregate(ctx, pipeline)
+	if err != nil {
+		return nil, err
+	}
+	var results []struct {
+		Status string `bson:"_id"`
+		Count  int64  `bson:"count"`
+	}
+	if err := cursor.All(ctx, &results); err != nil {
+		return nil, err
+	}
+	stats := map[string]int64{"running": 0, "paused": 0, "done": 0, "error": 0, "queued": 0}
+	for _, res := range results {
+		stats[res.Status] = res.Count
 	}
 	return stats, nil
 }

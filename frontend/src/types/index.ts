@@ -25,11 +25,20 @@ export interface Pipeline {
   gitBranch: string
   linearProjectId?: string
   githubPrUrl?: string
+  isExistingProject?: boolean
+  contextNotes?: string[]
   createdAt: string
   updatedAt: string
 }
 
 export type PipelineStatus = 'queued' | 'running' | 'paused' | 'done' | 'error'
+
+export interface UsageInfo {
+  totalCost: number
+  totalTokens: number
+  inputTokens: number
+  outputTokens: number
+}
 
 export interface StageInfo {
   index: number
@@ -37,6 +46,10 @@ export interface StageInfo {
   agent: string
   status: 'pending' | 'running' | 'completed' | 'error' | 'paused'
   durationMs?: number
+  cost?: number
+  totalTokens?: number
+  inputTokens?: number
+  outputTokens?: number
 }
 
 export interface PipelineEvent {
@@ -76,6 +89,17 @@ export interface ClassifyResult {
   stages: { name: string; agentId: string; enabled: boolean }[]
 }
 
+export interface ClarifyQA {
+  question: string
+  answer: string
+}
+
+export interface ClarifyResponse {
+  ready: boolean
+  questions: string[]
+  enrichedQuery: string
+}
+
 export interface AgentDef {
   id: string
   role: string
@@ -97,4 +121,17 @@ export interface StartPipelineResponse {
   stages: string[]
   confidence: number
   streamUrl: string
+}
+
+export interface McpServer {
+  name: string
+  type?: string
+  command?: string
+}
+
+export interface OpenCodeInfo {
+  model: string
+  mcpServers: McpServer[]
+  configPath: string
+  error?: string
 }

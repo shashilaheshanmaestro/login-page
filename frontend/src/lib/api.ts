@@ -2,10 +2,14 @@ import type {
   Pipeline,
   Customer,
   ClassifyResult,
+  ClarifyQA,
+  ClarifyResponse,
   AgentDef,
   PipelineStats,
   StartPipelineResponse,
   StageInfo,
+  UsageInfo,
+  OpenCodeInfo,
 } from '../types'
 
 const BASE = ''
@@ -29,6 +33,7 @@ export async function startPipeline(data: {
   projectDir: string
   forcePipeline?: string | null
   customStages?: string[]
+  isExistingProject?: boolean
 }): Promise<StartPipelineResponse> {
   return fetchJSON('/pipeline/start', { method: 'POST', body: JSON.stringify(data) })
 }
@@ -47,6 +52,13 @@ export async function resumePipeline(correlationId: string) {
   })
 }
 
+export async function addContextNote(correlationId: string, note: string) {
+  return fetchJSON('/pipeline/context', {
+    method: 'POST',
+    body: JSON.stringify({ correlationId, note }),
+  })
+}
+
 export async function getPipelineStatus(correlationId: string): Promise<{
   correlationId: string
   pipeline: string
@@ -55,7 +67,9 @@ export async function getPipelineStatus(correlationId: string): Promise<{
   totalStages: number
   stages: StageInfo[]
   gitBranch: string
+  isExistingProject: boolean
   createdAt: string
+  usage: UsageInfo
 }> {
   return fetchJSON(`/pipeline/status?correlationId=${correlationId}`)
 }
@@ -79,7 +93,11 @@ export async function getPipelineStats(customerId?: string): Promise<PipelineSta
   return fetchJSON(`/pipeline/stats${qs}`)
 }
 
-// Classify
+// Clarify & Classify
+export async function clarifyQuery(query: string, context: ClarifyQA[]): Promise<ClarifyResponse> {
+  return fetchJSON('/pipeline/clarify', { method: 'POST', body: JSON.stringify({ query, context }) })
+}
+
 export async function classifyQuery(query: string): Promise<ClassifyResult> {
   return fetchJSON('/classify', { method: 'POST', body: JSON.stringify({ query }) })
 }
@@ -91,6 +109,11 @@ export async function getAvailableAgents(customerId: string): Promise<{
   agents: AgentDef[]
 }> {
   return fetchJSON(`/agents/available?customerId=${customerId}`)
+}
+
+// OpenCode info (model, MCPs)
+export async function getOpenCodeInfo(): Promise<OpenCodeInfo> {
+  return fetchJSON('/opencode/info')
 }
 
 // Customers

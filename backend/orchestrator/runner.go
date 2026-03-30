@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -21,16 +22,19 @@ import (
 )
 
 type PipelineRun struct {
-	CorrelationID string
-	CustomerID    string
-	Tier          string
-	Pipeline      *pipelines.Template
-	Dir           string
-	CurrentStage  int
-	Status        string
-	PauseFlag     atomic.Bool
-	CancelFunc    context.CancelFunc
-	PipelineID    primitive.ObjectID
+	CorrelationID     string
+	CustomerID        string
+	Tier              string
+	Pipeline          *pipelines.Template
+	Dir               string
+	CurrentStage      int
+	Status            string
+	PauseFlag         atomic.Bool
+	CancelFunc        context.CancelFunc
+	PipelineID        primitive.ObjectID
+	ContextNotes      []string // user-injected context, persisted and carried across stages
+	IsExistingProject bool
+	contextMu         sync.Mutex
 }
 
 // opencode run --format json event types
@@ -71,7 +75,8 @@ type stepFinishPart struct {
 
 func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
 	o.activePipelines.Store(run.CorrelationID, run)
-	defer o.activePipelines.Delete(run.CorrelationID)
+	// CompareAndDelete ensures a resumed pipeline's entry is not deleted by the old goroutine's defer
+	defer o.activePipelines.CompareAndDelete(run.CorrelationID, run)
 
 	os.MkdirAll(run.Dir, 0755)
 	o.ensureGitRepo(run.Dir)
@@ -156,6 +161,9 @@ func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
 }
 
 func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageIndex int, stageDef pipelines.StageDef, seqCounter *int64) error {
+	var stageCost float64
+	var stageTotalTokens, stageInputTokens, stageOutputTokens int
+
 	stageStart := time.Now()
 	log.Printf("[%s] Stage %d/%d: %s starting", run.CorrelationID[:12], stageIndex+1, len(run.Pipeline.Stages), stageDef.Name)
 
@@ -196,8 +204,25 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 		return fmt.Errorf("failed to start opencode: %w", err)
 	}
 
-	// Stream stderr in background (for errors/warnings)
+	// Read stdout lines as fast as possible into a channel, completely decoupled
+	// from event processing. This prevents pipe backpressure from blocking opencode.
+	linesCh := make(chan string, 2000)
+	var pipeWg sync.WaitGroup
+
+	pipeWg.Add(1)
 	go func() {
+		defer pipeWg.Done()
+		defer close(linesCh)
+		scanner := bufio.NewScanner(stdout)
+		scanner.Buffer(make([]byte, 4*1024*1024), 4*1024*1024)
+		for scanner.Scan() {
+			linesCh <- scanner.Text()
+		}
+	}()
+
+	pipeWg.Add(1)
+	go func() {
+		defer pipeWg.Done()
 		scanner := bufio.NewScanner(stderr)
 		scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
 		for scanner.Scan() {
@@ -215,19 +240,14 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 		}
 	}()
 
-	// Parse JSON events from stdout in real-time
-	scanner := bufio.NewScanner(stdout)
-	scanner.Buffer(make([]byte, 4*1024*1024), 4*1024*1024) // 4MB buffer for large tool outputs
-
-	for scanner.Scan() {
-		line := scanner.Text()
+	// Process JSON events from the channel — pipe reads never block on this
+	for line := range linesCh {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
 
 		var evt openCodeEvent
 		if err := json.Unmarshal([]byte(line), &evt); err != nil {
-			// Not JSON — emit as raw output
 			o.emitEvent(run.CorrelationID, db.Event{
 				CorrelationID: run.CorrelationID, StageID: stage.ID,
 				StageIndex: stageIndex, AgentID: stageDef.AgentID,
@@ -243,15 +263,13 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 			var part textPart
 			json.Unmarshal(evt.Part, &part)
 			if part.Text != "" {
-				for _, textLine := range strings.Split(part.Text, "\n") {
-					o.emitEvent(run.CorrelationID, db.Event{
-						CorrelationID: run.CorrelationID, StageID: stage.ID,
-						StageIndex: stageIndex, AgentID: stageDef.AgentID,
-						EventType: "output", Source: "stdout",
-						Line: textLine, ANSIStripped: stripANSI(textLine),
-						SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
-					})
-				}
+				o.emitEvent(run.CorrelationID, db.Event{
+					CorrelationID: run.CorrelationID, StageID: stage.ID,
+					StageIndex: stageIndex, AgentID: stageDef.AgentID,
+					EventType: "output", Source: "stdout",
+					Line: part.Text, ANSIStripped: stripANSI(part.Text),
+					SequenceNumber: atomic.AddInt64(seqCounter, 1), Timestamp: time.Now(),
+				})
 			}
 
 		case "tool_use":
@@ -292,7 +310,11 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 		case "step_finish":
 			var part stepFinishPart
 			json.Unmarshal(evt.Part, &part)
-			info := fmt.Sprintf("── Step done (%s) | tokens: %d ──", part.Reason, part.Tokens.Total)
+			stageCost += part.Cost
+			stageTotalTokens += part.Tokens.Total
+			stageInputTokens += part.Tokens.Input
+			stageOutputTokens += part.Tokens.Output
+			info := fmt.Sprintf("── Step done (%s) | tokens: %d | cost: $%.4f ──", part.Reason, part.Tokens.Total, part.Cost)
 			o.emitEvent(run.CorrelationID, db.Event{
 				CorrelationID: run.CorrelationID, StageID: stage.ID,
 				StageIndex: stageIndex, AgentID: stageDef.AgentID,
@@ -303,7 +325,8 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 		}
 	}
 
-	// Wait for process to finish
+	// Wait for both pipe readers to drain before calling cmd.Wait()
+	pipeWg.Wait()
 	err = cmd.Wait()
 
 	stageEnd := time.Now()
@@ -323,7 +346,7 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 		return fmt.Errorf("stage %s failed: %w", stageDef.Name, err)
 	}
 
-	o.gitCommit(run.Dir, stageDef.AgentID)
+	go o.gitCommit(run.Dir, stageDef.AgentID)
 
 	// Capture metadata from special stages
 	if stageDef.AgentID == "task-breakdown" {
@@ -335,7 +358,10 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 
 	o.repo.UpdateStage(ctx, stage.ID, bson.M{
 		"status": "completed", "completedAt": stageEnd, "durationMs": durationMs,
+		"cost": stageCost, "totalTokens": stageTotalTokens,
+		"inputTokens": stageInputTokens, "outputTokens": stageOutputTokens,
 	})
+	o.repo.IncrementPipelineCost(ctx, run.CorrelationID, stageCost, stageTotalTokens, stageInputTokens, stageOutputTokens)
 	o.emitEvent(run.CorrelationID, db.Event{
 		CorrelationID: run.CorrelationID, StageID: stage.ID,
 		StageIndex: stageIndex, AgentID: stageDef.AgentID,
@@ -466,9 +492,12 @@ func (o *Orchestrator) buildPrompt(ctx context.Context, run *PipelineRun, curren
 
 	if role, ok := stageRolePrompts[stageDef.AgentID]; ok {
 		sb.WriteString(role)
+		if run.IsExistingProject {
+			sb.WriteString("\nNOTE: This is an EXISTING project. Review the current codebase before making any changes. Build on top of what already exists — do NOT start from scratch.\n")
+		}
 		sb.WriteString("\n\n")
 	}
-	sb.WriteString(fmt.Sprintf("## User Request\n%s\n\n", corr.OriginalQuery))
+	fmt.Fprintf(&sb, "## User Request\n%s\n\n", corr.OriginalQuery)
 
 	if currentStageIndex > 0 {
 		sb.WriteString("## Previous Stages Completed\n")
@@ -477,9 +506,22 @@ func (o *Orchestrator) buildPrompt(ctx context.Context, run *PipelineRun, curren
 			if prev.StageIndex >= currentStageIndex {
 				break
 			}
-			sb.WriteString(fmt.Sprintf("- %s (%s): completed\n", prev.StageName, prev.AgentID))
+			fmt.Fprintf(&sb, "- %s (%s): completed\n", prev.StageName, prev.AgentID)
 		}
 		sb.WriteString("\nReview existing code and continue from where previous stages left off.\n\n")
+	}
+
+	// Inject user-provided context notes
+	run.contextMu.Lock()
+	notes := make([]string, len(run.ContextNotes))
+	copy(notes, run.ContextNotes)
+	run.contextMu.Unlock()
+	if len(notes) > 0 {
+		sb.WriteString("## Additional Context (from user)\n")
+		for i, note := range notes {
+			fmt.Fprintf(&sb, "%d. %s\n", i+1, note)
+		}
+		sb.WriteString("\n")
 	}
 
 	// Inject Linear tasks context if available
@@ -577,6 +619,13 @@ func (o *Orchestrator) gitCommit(dir, agentID string) {
 	cmd = exec.Command("git", "commit", "-m", msg, "--allow-empty")
 	cmd.Dir = dir
 	cmd.Run()
+}
+
+
+func (run *PipelineRun) appendContextNote(note string) {
+	run.contextMu.Lock()
+	run.ContextNotes = append(run.ContextNotes, note)
+	run.contextMu.Unlock()
 }
 
 func (o *Orchestrator) emitEvent(correlationID string, event db.Event) {

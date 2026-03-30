@@ -17,7 +17,23 @@ type ClassifyResult struct {
 	Pipeline   string   `json:"pipeline"`
 	Confidence float64  `json:"confidence"`
 	Reason     string   `json:"reason"`
-	Stages     []string `json:"stages,omitempty"` // recommended stages (agent IDs)
+	Stages     []string `json:"stages,omitempty"`
+}
+
+type ClarifyQA struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+}
+
+type ClarifyRequest struct {
+	Query   string      `json:"query"`
+	Context []ClarifyQA `json:"context"`
+}
+
+type ClarifyResponse struct {
+	Ready         bool     `json:"ready"`
+	Questions     []string `json:"questions"`
+	EnrichedQuery string   `json:"enrichedQuery"`
 }
 
 type Classifier struct {
@@ -26,6 +42,99 @@ type Classifier struct {
 
 func New(apiKey string) *Classifier {
 	return &Classifier{apiKey: apiKey}
+}
+
+// Clarify asks an LLM whether it needs more context before starting a pipeline.
+// After 2 rounds of Q&A or when no API key is set, it always returns ready=true.
+func (c *Classifier) Clarify(ctx context.Context, req ClarifyRequest) (*ClarifyResponse, error) {
+	if c.apiKey == "" || len(req.Context) >= 2 {
+		return &ClarifyResponse{Ready: true, EnrichedQuery: buildEnrichedQuery(req.Query, req.Context)}, nil
+	}
+
+	var contextBlock strings.Builder
+	if len(req.Context) > 0 {
+		contextBlock.WriteString("\n\nContext already gathered:\n")
+		for _, qa := range req.Context {
+			fmt.Fprintf(&contextBlock, "Q: %s\nA: %s\n", qa.Question, qa.Answer)
+		}
+	}
+
+	systemPrompt := `You are a requirements analyst helping gather context before starting a software development pipeline.
+
+Given a user's query and any previous Q&A, decide:
+1. If clarification would significantly improve the output: return ready=false with 1-2 specific questions
+2. If the query is already specific enough: return ready=true with an enriched query that incorporates all gathered context
+
+Rules:
+- Only ask questions if they would MEANINGFULLY change what gets built
+- Max 2 questions per round, phrased concisely
+- If query is already clear and actionable, go straight to ready=true
+- enrichedQuery must always be set — if not ready, use the original query
+
+Respond ONLY with valid JSON: {"ready": boolean, "questions": string[], "enrichedQuery": string}`
+
+	body, _ := json.Marshal(map[string]interface{}{
+		"model":       "gpt-4o-mini",
+		"max_tokens":  300,
+		"temperature": 0,
+		"messages": []map[string]string{
+			{"role": "system", "content": systemPrompt},
+			{"role": "user", "content": "User query: " + req.Query + contextBlock.String()},
+		},
+	})
+
+	httpReq, _ := http.NewRequestWithContext(ctx, "POST", "https://api.openai.com/v1/chat/completions", bytes.NewReader(body))
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Authorization", "Bearer "+c.apiKey)
+
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return &ClarifyResponse{Ready: true, EnrichedQuery: buildEnrichedQuery(req.Query, req.Context)}, nil
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		return &ClarifyResponse{Ready: true, EnrichedQuery: buildEnrichedQuery(req.Query, req.Context)}, nil
+	}
+
+	var apiResp struct {
+		Choices []struct {
+			Message struct{ Content string `json:"content"` } `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil || len(apiResp.Choices) == 0 {
+		return &ClarifyResponse{Ready: true, EnrichedQuery: buildEnrichedQuery(req.Query, req.Context)}, nil
+	}
+
+	text := apiResp.Choices[0].Message.Content
+	start := strings.Index(text, "{")
+	end := strings.LastIndex(text, "}")
+	if start == -1 || end == -1 {
+		return &ClarifyResponse{Ready: true, EnrichedQuery: buildEnrichedQuery(req.Query, req.Context)}, nil
+	}
+
+	var result ClarifyResponse
+	if err := json.Unmarshal([]byte(text[start:end+1]), &result); err != nil {
+		return &ClarifyResponse{Ready: true, EnrichedQuery: buildEnrichedQuery(req.Query, req.Context)}, nil
+	}
+	if result.EnrichedQuery == "" {
+		result.EnrichedQuery = buildEnrichedQuery(req.Query, req.Context)
+	}
+	return &result, nil
+}
+
+func buildEnrichedQuery(query string, context []ClarifyQA) string {
+	if len(context) == 0 {
+		return query
+	}
+	var sb strings.Builder
+	sb.WriteString(query)
+	sb.WriteString("\n\nAdditional context provided by user:\n")
+	for _, qa := range context {
+		fmt.Fprintf(&sb, "- %s: %s\n", qa.Question, qa.Answer)
+	}
+	return sb.String()
 }
 
 func (c *Classifier) Classify(ctx context.Context, query string) (*ClassifyResult, error) {

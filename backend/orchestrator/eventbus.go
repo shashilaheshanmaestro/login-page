@@ -60,7 +60,7 @@ func (eb *EventBus) flush() {
 
 func (eb *EventBus) Subscribe(correlationID string) (*Subscriber, func()) {
 	sub := &Subscriber{
-		Ch:   make(chan db.Event, 256),
+		Ch:   make(chan db.Event, 1024),
 		done: make(chan struct{}),
 	}
 
