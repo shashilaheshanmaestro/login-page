@@ -1,0 +1,53 @@
+{
+  "tasks": [
+    {
+      "issueId": "ALL-30",
+      "title": "Set up monorepo project structure (React + NestJS)",
+      "estimate": "30min",
+      "url": "https://linear.app/allion/issue/ALL-30/set-up-monorepo-project-structure-react-nestjs",
+      "priority": "High"
+    },
+    {
+      "issueId": "ALL-31",
+      "title": "Configure MongoDB with Mongoose in NestJS",
+      "estimate": "30min",
+      "url": "https://linear.app/allion/issue/ALL-31/configure-mongodb-with-mongoose-in-nestjs",
+      "priority": "High"
+    },
+    {
+      "issueId": "ALL-32",
+      "title": "Implement NestJS REST API for Todos",
+      "estimate": "45min",
+      "url": "https://linear.app/allion/issue/ALL-32/implement-nestjs-rest-api-for-todos",
+      "priority": "High"
+    },
+    {
+      "issueId": "ALL-33",
+      "title": "Implement React frontend with Todo UI",
+      "estimate": "45min",
+      "url": "https://linear.app/allion/issue/ALL-33/implement-react-frontend-with-todo-ui",
+      "priority": "High"
+    },
+    {
+      "issueId": "ALL-34",
+      "title": "Configure environment variables and production build",
+      "estimate": "30min",
+      "url": "https://linear.app/allion/issue/ALL-34/configure-environment-variables-and-production-build",
+      "priority": "Medium"
+    },
+    {
+      "issueId": "ALL-35",
+      "title": "Configure Railway deployment files",
+      "estimate": "30min",
+      "url": "https://linear.app/allion/issue/ALL-35/configure-railway-deployment-files",
+      "priority": "High"
+    },
+    {
+      "issueId": "ALL-36",
+      "title": "Deploy to Railway with MongoDB instance and obtain domain",
+      "estimate": "30min",
+      "url": "https://linear.app/allion/issue/ALL-36/deploy-to-railway-with-mongodb-instance-and-obtain-domain",
+      "priority": "Urgent"
+    }
+  ]
+}
