@@ -1,0 +1,101 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --fb-blue: #1877F2;
+  --fb-blue-dark: #166FE5;
+  --fb-green: #42b72a;
+  --fb-gray: #F0F2F5;
+  --fb-border: #CED0D4;
+  --fb-text: #050505;
+  --fb-text-secondary: #65676B;
+  --fb-white: #FFFFFF;
+  --fb-hover: #F2F2F2;
+  --fb-shadow: 0 2px 4px rgba(0,0,0,.1), 0 4px 16px rgba(0,0,0,.1);
+  --fb-radius: 8px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--fb-gray);
+  color: var(--fb-text);
+  font-size: 15px;
+  line-height: 1.34;
+}
+
+a { text-decoration: none; color: inherit; }
+button { cursor: pointer; border: none; background: none; font-family: inherit; }
+input, textarea, select { font-family: inherit; font-size: inherit; }
+img { max-width: 100%; }
+
+.card {
+  background: var(--fb-white);
+  border-radius: var(--fb-radius);
+  box-shadow: var(--fb-shadow);
+}
+
+.btn-primary {
+  background: var(--fb-blue);
+  color: white;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-primary:hover { background: var(--fb-blue-dark); }
+
+.btn-secondary {
+  background: var(--fb-gray);
+  color: var(--fb-text);
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-secondary:hover { background: #e4e6ea; }
+
+.btn-green {
+  background: var(--fb-green);
+  color: white;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.spinner {
+  border: 3px solid var(--fb-gray);
+  border-top: 3px solid var(--fb-blue);
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+.avatar { border-radius: 50%; object-fit: cover; }
+.avatar-sm { width: 36px; height: 36px; }
+.avatar-md { width: 40px; height: 40px; }
+.avatar-lg { width: 56px; height: 56px; }
+.avatar-xl { width: 80px; height: 80px; }
+.avatar-2xl { width: 120px; height: 120px; }
+.avatar-3xl { width: 168px; height: 168px; }
+
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 4px; }
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
