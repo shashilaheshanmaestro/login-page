@@ -233,6 +233,26 @@ func (r *Repository) SaveAgentOutput(ctx context.Context, ao *AgentOutput) error
 
 // ── Stats ──
 
+// GetLastSequenceNumber returns the highest sequence number stored for a pipeline.
+// Used on resume to continue the counter so frontend deduplication doesn't drop events.
+func (r *Repository) GetLastSequenceNumber(ctx context.Context, correlationID string) int64 {
+	pipeline := mongo.Pipeline{
+		{{Key: "$match", Value: bson.M{"correlationId": correlationID}}},
+		{{Key: "$group", Value: bson.M{"_id": nil, "maxSeq": bson.M{"$max": "$sequenceNumber"}}}},
+	}
+	cursor, err := r.db.Events.Aggregate(ctx, pipeline)
+	if err != nil {
+		return 0
+	}
+	var results []struct {
+		MaxSeq int64 `bson:"maxSeq"`
+	}
+	if err := cursor.All(ctx, &results); err != nil || len(results) == 0 {
+		return 0
+	}
+	return results[0].MaxSeq
+}
+
 func (r *Repository) IncrementPipelineCost(ctx context.Context, correlationID string, cost float64, totalTokens, inputTokens, outputTokens int) error {
 	_, err := r.db.Pipelines.UpdateOne(ctx,
 		bson.M{"correlationId": correlationID},

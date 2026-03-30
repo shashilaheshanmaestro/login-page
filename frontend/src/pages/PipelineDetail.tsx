@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Pause, Play, GitBranch, Clock, ExternalLink, Share2,
@@ -25,6 +25,7 @@ export default function PipelineDetail() {
   const [contextNote, setContextNote] = useState('')
   const [submittingContext, setSubmittingContext] = useState(false)
 
+  const queryClient = useQueryClient()
   const { data: statusData, refetch: refetchStatus } = useQuery({
     queryKey: ['pipeline-status', correlationId],
     queryFn: () => getPipelineStatus(correlationId!),
@@ -39,7 +40,7 @@ export default function PipelineDetail() {
 
   useEffect(() => {
     if (statusData && correlationId) {
-      initPipeline(correlationId, statusData.stages)
+      initPipeline(correlationId, statusData.stages, statusData.status as PStatus)
     }
   }, [statusData, correlationId, initPipeline])
 
@@ -137,8 +138,11 @@ export default function PipelineDetail() {
           {status === 'running' && (
             <button
               onClick={async () => {
-                try { await pausePipeline(correlationId); toast.success('Pausing...') }
-                catch (err) { toast.error(err instanceof Error ? err.message : 'Failed') }
+                try {
+                  await pausePipeline(correlationId)
+                  toast.success('Pausing...')
+                  setTimeout(() => queryClient.invalidateQueries({ queryKey: ['pipeline-status', correlationId] }), 800)
+                } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed') }
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-amber/30 text-accent-amber text-xs font-medium hover:bg-accent-amber/10 transition-colors"
             >
@@ -149,8 +153,11 @@ export default function PipelineDetail() {
           {status === 'paused' && (
             <button
               onClick={async () => {
-                try { await resumePipeline(correlationId); toast.success('Resuming...') }
-                catch (err) { toast.error(err instanceof Error ? err.message : 'Failed') }
+                try {
+                  await resumePipeline(correlationId)
+                  toast.success('Resuming...')
+                  setTimeout(() => queryClient.invalidateQueries({ queryKey: ['pipeline-status', correlationId] }), 800)
+                } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed') }
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-accent-green/30 text-accent-green text-xs font-medium hover:bg-accent-green/10 transition-colors"
             >

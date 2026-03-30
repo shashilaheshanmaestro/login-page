@@ -82,14 +82,30 @@ func (o *Orchestrator) RunPipeline(ctx context.Context, run *PipelineRun) {
 	o.ensureGitRepo(run.Dir)
 	o.checkoutFeatureBranch(run.Dir, run.CorrelationID)
 
-	var seqCounter int64
+	// On resume, continue from the last known sequence number so the frontend's
+	// deduplication logic (event.sequenceNumber <= lastSeq) doesn't drop our events.
+	seqCounter := o.repo.GetLastSequenceNumber(ctx, run.CorrelationID)
 
-	o.emitEvent(run.CorrelationID, db.Event{
-		CorrelationID: run.CorrelationID, EventType: "pipeline_start",
-		SequenceNumber: atomic.AddInt64(&seqCounter, 1), Timestamp: time.Now(),
-		Message:     fmt.Sprintf("Pipeline %s started with %d stages", run.Pipeline.ID, len(run.Pipeline.Stages)),
-		TotalStages: len(run.Pipeline.Stages),
-	})
+	isResume := run.CurrentStage > 0
+	if isResume {
+		o.emitEvent(run.CorrelationID, db.Event{
+			CorrelationID:  run.CorrelationID,
+			EventType:      "pipeline_resumed",
+			SequenceNumber: atomic.AddInt64(&seqCounter, 1),
+			Timestamp:      time.Now(),
+			TotalStages:    len(run.Pipeline.Stages),
+			Message:        fmt.Sprintf("Pipeline resumed from stage %d", run.CurrentStage),
+		})
+	} else {
+		o.emitEvent(run.CorrelationID, db.Event{
+			CorrelationID:  run.CorrelationID,
+			EventType:      "pipeline_start",
+			SequenceNumber: atomic.AddInt64(&seqCounter, 1),
+			Timestamp:      time.Now(),
+			Message:        fmt.Sprintf("Pipeline %s started with %d stages", run.Pipeline.ID, len(run.Pipeline.Stages)),
+			TotalStages:    len(run.Pipeline.Stages),
+		})
+	}
 
 	startTime := time.Now()
 

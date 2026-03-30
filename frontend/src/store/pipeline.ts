@@ -15,7 +15,7 @@ interface PipelineState {
 interface PipelineStore {
   pipelines: Record<string, PipelineState>
 
-  initPipeline: (correlationId: string, stages: StageInfo[]) => void
+  initPipeline: (correlationId: string, stages: StageInfo[], polledStatus?: PipelineStatus) => void
   processEvent: (correlationId: string, event: PipelineEvent) => void
   getState: (correlationId: string) => PipelineState | undefined
 }
@@ -23,13 +23,19 @@ interface PipelineStore {
 export const usePipelineStore = create<PipelineStore>((set, get) => ({
   pipelines: {},
 
-  initPipeline: (correlationId, stages) => {
+  initPipeline: (correlationId, stages, polledStatus) => {
     const existing = get().pipelines[correlationId]
+    // Use WebSocket-derived status when available (lastSeq > 0 means live events received).
+    // Fall back to polledStatus on first load (no WebSocket events yet).
+    const status: PipelineStatus =
+      existing && existing.lastSeq > 0
+        ? existing.status
+        : (polledStatus ?? existing?.status ?? 'running')
     set({
       pipelines: {
         ...get().pipelines,
         [correlationId]: {
-          status: existing?.status ?? 'running',
+          status,
           stages,
           events: existing?.events ?? [],
           stageEvents: existing?.stageEvents ?? {},

@@ -153,15 +153,6 @@ func (o *Orchestrator) ResumePipeline(ctx context.Context, correlationID string)
 		IsExistingProject: pipeline.IsExistingProject,
 	}
 
-	// Emit resumed event
-	o.emitEvent(correlationID, db.Event{
-		CorrelationID:  correlationID,
-		EventType:      "pipeline_resumed",
-		SequenceNumber: 0, // Will be set properly by RunPipeline
-		Timestamp:      time.Now(),
-		Message:        fmt.Sprintf("Pipeline resumed from stage %d", pipeline.CurrentStageIndex),
-	})
-
 	go o.RunPipeline(pipelineCtx, run)
 
 	return nil
