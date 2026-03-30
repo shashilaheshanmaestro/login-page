@@ -1,0 +1,53 @@
+{
+  "tasks": [
+    {
+      "issueId": "ALL-12",
+      "title": "Set up React project structure with Vite and Tailwind CSS",
+      "estimate": "25min",
+      "url": "https://linear.app/allion/issue/ALL-12/set-up-react-project-structure-with-vite-and-tailwind-css",
+      "priority": "Urgent"
+    },
+    {
+      "issueId": "ALL-13",
+      "title": "Build Navbar and Hero Section with animated headline",
+      "estimate": "40min",
+      "url": "https://linear.app/allion/issue/ALL-13/build-navbar-and-hero-section-with-animated-headline",
+      "priority": "High"
+    },
+    {
+      "issueId": "ALL-14",
+      "title": "Build Features Section with icon cards and hover effects",
+      "estimate": "35min",
+      "url": "https://linear.app/allion/issue/ALL-14/build-features-section-with-icon-cards-and-hover-effects",
+      "priority": "High"
+    },
+    {
+      "issueId": "ALL-15",
+      "title": "Build Pricing Section with tiered plans and toggle",
+      "estimate": "35min",
+      "url": "https://linear.app/allion/issue/ALL-15/build-pricing-section-with-tiered-plans-and-toggle",
+      "priority": "Medium"
+    },
+    {
+      "issueId": "ALL-16",
+      "title": "Build How It Works, Testimonials, and CTA Banner sections",
+      "estimate": "40min",
+      "url": "https://linear.app/allion/issue/ALL-16/build-how-it-works-testimonials-and-cta-banner-sections",
+      "priority": "Medium"
+    },
+    {
+      "issueId": "ALL-17",
+      "title": "Build Footer and global polish (dark theme, animations, responsive)",
+      "estimate": "30min",
+      "url": "https://linear.app/allion/issue/ALL-17/build-footer-and-global-polish-dark-theme-animations-responsive",
+      "priority": "Medium"
+    },
+    {
+      "issueId": "ALL-18",
+      "title": "Deploy landing page to Railway",
+      "estimate": "20min",
+      "url": "https://linear.app/allion/issue/ALL-18/deploy-landing-page-to-railway",
+      "priority": "High"
+    }
+  ]
+}
