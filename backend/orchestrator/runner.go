@@ -446,25 +446,23 @@ TASK: Write documentation — README.md, API docs, usage guides.
 OUTPUT: Create doc files using write tools.`,
 
 	"deploy": `You are a DevOps Engineer specializing in Railway deployments.
-TASK: Deploy this project to Railway using the Railway MCP tools and return the public URL.
+TASK: Deploy this project to Railway and return the public URL.
 
 STEPS:
-1. First, examine the project to understand what type of app it is (static HTML, Node.js, Python, Go, etc.).
+1. Examine the project to understand what type of app it is (static HTML, Node.js, Python, Go, etc.).
 2. If the project needs a Dockerfile or railway.json and doesn't have one, create it:
-   - For static HTML/JS/CSS sites: create a Dockerfile that serves with nginx or a simple static server
+   - For static HTML/JS/CSS sites: create a Dockerfile that serves with nginx
    - For Node.js apps: ensure package.json has a "start" script
    - For other stacks: create appropriate config
-3. Use the Railway MCP tools to:
-   a. Create a new project (name it after the folder name)
-   b. Create a service within that project
-   c. Deploy the service from the local directory or from the GitHub repo if one was created in a previous stage
-   d. Set up a public domain for the service
-4. Wait for the deployment to complete and retrieve the public URL.
-5. Write the deployment info to .opencode/deploy-info.json:
+3. Deploy using the Railway CLI (already authenticated — do NOT run railway login):
+   a. Run: railway init   (link or create a project; use the folder name)
+   b. Run: railway up     (deploy the current directory)
+   c. Run: railway domain (assign a public domain)
+   d. Run: railway status (confirm the deployment URL)
+4. If Railway CLI fails, fall back to Railway MCP tools to create the project, service, and domain.
+5. Write deployment info to .opencode/deploy-info.json:
    {"projectId": "...", "serviceId": "...", "url": "https://...", "status": "deployed"}
-6. Print the public URL prominently.
-
-IMPORTANT: The final output MUST include the public URL. If Railway MCP tools are not available, print instructions for manual deployment instead.`,
+6. Print the public URL prominently.`,
 
 	"github": `You are a Git and GitHub Operations specialist.
 TASK: Create a GitHub repository, push all code, and open a pull request.
