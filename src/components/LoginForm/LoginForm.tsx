@@ -1,6 +1,8 @@
 import { useState, useId } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import type { ChangeEvent, FocusEvent, FormEvent } from 'react'
 import {
+  validateEmail,
+  validatePassword,
   validateLoginForm,
   hasErrors,
   type ValidationErrors,
@@ -19,6 +21,12 @@ interface FormState {
 }
 
 const INITIAL_STATE: FormState = { email: '', password: '' }
+
+// Validators keyed by field name, used to validate only the blurred field
+const FIELD_VALIDATORS: Record<keyof FormState, (value: string) => string | undefined> = {
+  email: validateEmail,
+  password: validatePassword,
+}
 
 export function LoginForm({ onSubmit, isLoading = false, serverError }: LoginFormProps) {
   const [fields, setFields] = useState<FormState>(INITIAL_STATE)
@@ -41,11 +49,12 @@ export function LoginForm({ onSubmit, isLoading = false, serverError }: LoginFor
     }
   }
 
-  const handleBlur = (e: ChangeEvent<HTMLInputElement>) => {
-    const { name } = e.target
-    setTouched((prev) => ({ ...prev, [name]: true }))
-    const nextErrors = validateLoginForm(fields.email, fields.password)
-    setErrors((prev) => ({ ...prev, [name]: nextErrors[name as keyof ValidationErrors] }))
+  const handleBlur = (e: FocusEvent<HTMLInputElement>) => {
+    const { name, value } = e.target
+    const field = name as keyof FormState
+    setTouched((prev) => ({ ...prev, [field]: true }))
+    const error = FIELD_VALIDATORS[field]?.(value)
+    setErrors((prev) => ({ ...prev, [field]: error }))
   }
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -86,7 +95,7 @@ export function LoginForm({ onSubmit, isLoading = false, serverError }: LoginFor
           className={`${styles.input} ${isEmailInvalid ? styles.inputError : ''}`}
           placeholder="you@example.com"
           aria-describedby={isEmailInvalid ? `${emailId}-error` : undefined}
-          aria-invalid={isEmailInvalid}
+          aria-invalid={isEmailInvalid || undefined}
           disabled={isLoading}
         />
         {isEmailInvalid && (
@@ -112,7 +121,7 @@ export function LoginForm({ onSubmit, isLoading = false, serverError }: LoginFor
             className={`${styles.input} ${isPasswordInvalid ? styles.inputError : ''}`}
             placeholder="••••••••"
             aria-describedby={isPasswordInvalid ? `${passwordId}-error` : undefined}
-            aria-invalid={isPasswordInvalid}
+            aria-invalid={isPasswordInvalid || undefined}
             disabled={isLoading}
           />
           <button
@@ -120,7 +129,6 @@ export function LoginForm({ onSubmit, isLoading = false, serverError }: LoginFor
             className={styles.togglePassword}
             onClick={() => setShowPassword((v) => !v)}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
-            tabIndex={-1}
           >
             {showPassword ? <EyeOffIcon /> : <EyeIcon />}
           </button>

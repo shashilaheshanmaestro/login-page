@@ -47,9 +47,11 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
           serverError={serverError}
         />
 
-        <p className={styles.hint}>
-          <strong>Demo credentials:</strong> admin@example.com / password123
-        </p>
+        {import.meta.env.DEV && (
+          <p className={styles.hint}>
+            <strong>Demo credentials:</strong> admin@example.com / password123
+          </p>
+        )}
       </div>
     </div>
   )

@@ -15,7 +15,12 @@ export interface AuthResult {
   error?: string
 }
 
-// Mock user database
+/**
+ * Mock user database — FOR DEVELOPMENT / DEMO USE ONLY.
+ * Passwords are stored in plain text here intentionally because this is a
+ * client-side mock. A real application must NEVER store plain-text passwords;
+ * use a backend with proper hashing (e.g. bcrypt) instead.
+ */
 const MOCK_USERS: Array<AuthUser & { password: string }> = [
   {
     id: '1',
