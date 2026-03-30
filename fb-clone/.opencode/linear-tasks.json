@@ -1,0 +1,60 @@
+{
+  "tasks": [
+    {
+      "issueId": "ALL-37",
+      "title": "Set up project structure: NestJS API + React frontend + MongoDB",
+      "estimate": "45min",
+      "url": "https://linear.app/allion/issue/ALL-37/set-up-project-structure-nestjs-api-react-frontend-mongodb",
+      "priority": "Urgent"
+    },
+    {
+      "issueId": "ALL-38",
+      "title": "Implement authentication system: hash-based email login + JWT",
+      "estimate": "60min",
+      "url": "https://linear.app/allion/issue/ALL-38/implement-authentication-system-hash-based-email-login-jwt",
+      "priority": "Urgent"
+    },
+    {
+      "issueId": "ALL-39",
+      "title": "Build News Feed, Posts, and Stories features",
+      "estimate": "90min",
+      "url": "https://linear.app/allion/issue/ALL-39/build-news-feed-posts-and-stories-features",
+      "priority": "Urgent"
+    },
+    {
+      "issueId": "ALL-40",
+      "title": "Implement User Profiles, Friends system, and Follow",
+      "estimate": "75min",
+      "url": "https://linear.app/allion/issue/ALL-40/implement-user-profiles-friends-system-and-follow",
+      "priority": "High"
+    },
+    {
+      "issueId": "ALL-41",
+      "title": "Build real-time Messaging (Messenger) with WebSockets",
+      "estimate": "90min",
+      "url": "https://linear.app/allion/issue/ALL-41/build-real-time-messaging-messenger-with-websockets",
+      "priority": "High"
+    },
+    {
+      "issueId": "ALL-42",
+      "title": "Implement Notifications system and Groups/Pages features",
+      "estimate": "75min",
+      "url": "https://linear.app/allion/issue/ALL-42/implement-notifications-system-and-groupspages-features",
+      "priority": "High"
+    },
+    {
+      "issueId": "ALL-43",
+      "title": "Build Comments, Search, Marketplace, and Watch features",
+      "estimate": "80min",
+      "url": "https://linear.app/allion/issue/ALL-43/build-comments-search-marketplace-and-watch-features",
+      "priority": "Medium"
+    },
+    {
+      "issueId": "ALL-44",
+      "title": "Deploy API and Frontend to Railway with MongoDB",
+      "estimate": "45min",
+      "url": "https://linear.app/allion/issue/ALL-44/deploy-api-and-frontend-to-railway-with-mongodb",
+      "priority": "High"
+    }
+  ]
+}
