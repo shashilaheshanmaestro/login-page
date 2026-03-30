@@ -1,0 +1,52 @@
+{
+  "tasks": [
+    {
+      "issueId": "ALL-20",
+      "title": "Set up React project structure",
+      "estimate": "20min",
+      "url": "https://linear.app/allion/issue/ALL-20/set-up-react-project-structure",
+      "priority": "High",
+      "status": "Backlog"
+    },
+    {
+      "issueId": "ALL-21",
+      "title": "Implement LoginForm component",
+      "estimate": "30min",
+      "url": "https://linear.app/allion/issue/ALL-21/implement-loginform-component",
+      "priority": "High",
+      "status": "Backlog"
+    },
+    {
+      "issueId": "ALL-22",
+      "title": "Add form validation and error handling",
+      "estimate": "30min",
+      "url": "https://linear.app/allion/issue/ALL-22/add-form-validation-and-error-handling",
+      "priority": "High",
+      "status": "Backlog"
+    },
+    {
+      "issueId": "ALL-23",
+      "title": "Style the login page with CSS",
+      "estimate": "40min",
+      "url": "https://linear.app/allion/issue/ALL-23/style-the-login-page-with-css",
+      "priority": "Medium",
+      "status": "Backlog"
+    },
+    {
+      "issueId": "ALL-24",
+      "title": "Add mock authentication logic",
+      "estimate": "30min",
+      "url": "https://linear.app/allion/issue/ALL-24/add-mock-authentication-logic",
+      "priority": "Medium",
+      "status": "Backlog"
+    },
+    {
+      "issueId": "ALL-25",
+      "title": "Write unit tests for LoginForm",
+      "estimate": "40min",
+      "url": "https://linear.app/allion/issue/ALL-25/write-unit-tests-for-loginform",
+      "priority": "Low",
+      "status": "Backlog"
+    }
+  ]
+}
