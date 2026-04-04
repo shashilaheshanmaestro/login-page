@@ -5,6 +5,7 @@ import type {
   ClarifyQA,
   ClarifyResponse,
   AgentDef,
+  AgentConfig,
   PipelineStats,
   StartPipelineResponse,
   StageInfo,
@@ -109,6 +110,17 @@ export async function getAvailableAgents(customerId: string): Promise<{
   agents: AgentDef[]
 }> {
   return fetchJSON(`/agents/available?customerId=${customerId}`)
+}
+
+export async function listAgents(): Promise<AgentConfig[]> {
+  return fetchJSON('/agents')
+}
+
+export async function updateAgent(
+  agentId: string,
+  data: { enabled?: boolean; model?: string; role?: string; description?: string },
+): Promise<AgentConfig> {
+  return fetchJSON(`/agents/${agentId}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
 // OpenCode info (model, MCPs)

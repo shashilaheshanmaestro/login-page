@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"opencode-sdlc/agents"
 	"opencode-sdlc/classifier"
 	"opencode-sdlc/config"
 	"opencode-sdlc/db"
@@ -31,6 +32,16 @@ func main() {
 	defer mongoDB.Disconnect()
 
 	repo := db.NewRepository(mongoDB)
+
+	// Seed agents on first startup (idempotent — skipped if agents already exist)
+	if count, _ := repo.CountAgents(context.Background()); count == 0 {
+		for _, a := range agents.DefaultAgents {
+			if err := repo.UpsertAgent(context.Background(), &a); err != nil {
+				log.Printf("Warning: failed to seed agent %s: %v", a.AgentID, err)
+			}
+		}
+		log.Printf("Seeded %d agents into database", len(agents.DefaultAgents))
+	}
 
 	// Initialize components
 	eventBus := orchestrator.NewEventBus(repo, cfg.EventBatchSize, cfg.EventBatchFlushMs)
@@ -65,7 +76,9 @@ func main() {
 	api.HandleFunc("/pipeline/clarify", pipelineHandler.Clarify).Methods("POST")
 
 	// Agents
+	api.HandleFunc("/agents", agentHandler.List).Methods("GET")
 	api.HandleFunc("/agents/available", agentHandler.Available).Methods("GET")
+	api.HandleFunc("/agents/{agentId}", agentHandler.Update).Methods("PUT")
 
 	// OpenCode config info (model, connected MCPs)
 	api.HandleFunc("/opencode/info", openCodeHandler.Info).Methods("GET")

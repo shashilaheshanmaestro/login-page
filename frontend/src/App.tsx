@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard'
 import Pipelines from './pages/Pipelines'
 import PipelineDetail from './pages/PipelineDetail'
 import Customers from './pages/Customers'
+import Agents from './pages/Agents'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,6 +27,7 @@ export default function App() {
             <Route path="/pipelines" element={<Pipelines />} />
             <Route path="/pipeline/:correlationId" element={<PipelineDetail />} />
             <Route path="/customers" element={<Customers />} />
+            <Route path="/agents" element={<Agents />} />
           </Route>
         </Routes>
       </BrowserRouter>

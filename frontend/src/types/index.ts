@@ -107,6 +107,20 @@ export interface AgentDef {
   description: string
 }
 
+export interface AgentConfig {
+  id: string
+  agentId: string
+  role: string
+  model: string
+  description: string
+  required: boolean
+  enabled: boolean
+  order: number
+  tierAccess: string[]
+  createdAt: string
+  updatedAt: string
+}
+
 export interface PipelineStats {
   active: number
   paused: number

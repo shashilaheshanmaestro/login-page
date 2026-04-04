@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   GitBranch,
   Users,
+  Bot,
   Zap,
   ChevronRight,
 } from 'lucide-react'
@@ -11,6 +12,7 @@ const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/pipelines', icon: GitBranch, label: 'Pipelines' },
   { to: '/customers', icon: Users, label: 'Customers' },
+  { to: '/agents', icon: Bot, label: 'Agents' },
 ]
 
 export default function Layout() {

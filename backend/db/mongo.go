@@ -19,6 +19,7 @@ type MongoDB struct {
 	Stages         *mongo.Collection
 	Events         *mongo.Collection
 	AgentOutputs   *mongo.Collection
+	Agents         *mongo.Collection
 }
 
 func Connect(uri, dbName string) (*MongoDB, error) {
@@ -45,6 +46,7 @@ func Connect(uri, dbName string) (*MongoDB, error) {
 		Stages:       db.Collection("stages"),
 		Events:       db.Collection("events"),
 		AgentOutputs: db.Collection("agent_outputs"),
+		Agents:       db.Collection("agents"),
 	}
 
 	mdb.createIndexes()
@@ -93,6 +95,12 @@ func (m *MongoDB) createIndexes() {
 	// Customers indexes
 	m.Customers.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "customerId", Value: 1}}, Options: options.Index().SetUnique(true)},
+	})
+
+	// Agents indexes
+	m.Agents.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "agentId", Value: 1}}, Options: options.Index().SetUnique(true)},
+		{Keys: bson.D{{Key: "order", Value: 1}}},
 	})
 
 	log.Println("MongoDB indexes created")

@@ -37,27 +37,38 @@ func (o *Orchestrator) StartPipeline(ctx context.Context, customerID, tier, corr
 		return fmt.Errorf("pipeline %s not allowed for tier %s", pipelineID, tier)
 	}
 
-	// If custom stages provided, filter the template to only include those
-	effectiveTmpl := tmpl
-	if len(customStages) > 0 {
-		filtered := &pipelines.Template{
-			ID:      tmpl.ID,
-			MinTier: tmpl.MinTier,
-		}
-		stageSet := make(map[string]bool)
-		for _, s := range customStages {
-			stageSet[s] = true
-		}
-		for _, stage := range tmpl.Stages {
-			if stageSet[stage.AgentID] {
-				filtered.Stages = append(filtered.Stages, stage)
-			}
-		}
-		if len(filtered.Stages) == 0 {
-			return fmt.Errorf("no valid stages selected")
-		}
-		effectiveTmpl = filtered
+	// Build the set of enabled agent IDs from the database
+	agentConfigs, err := o.repo.ListAgents(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to load agent configs: %w", err)
 	}
+	enabledAgents := make(map[string]db.AgentConfig, len(agentConfigs))
+	for _, a := range agentConfigs {
+		if a.Enabled {
+			enabledAgents[a.AgentID] = a
+		}
+	}
+
+	// Filter template stages: keep only enabled agents, then apply any customStages override
+	customSet := make(map[string]bool, len(customStages))
+	for _, s := range customStages {
+		customSet[s] = true
+	}
+
+	filtered := &pipelines.Template{ID: tmpl.ID, MinTier: tmpl.MinTier}
+	for _, stage := range tmpl.Stages {
+		if _, enabled := enabledAgents[stage.AgentID]; !enabled {
+			continue // agent disabled in DB — skip
+		}
+		if len(customSet) > 0 && !customSet[stage.AgentID] {
+			continue // caller explicitly excluded this stage
+		}
+		filtered.Stages = append(filtered.Stages, stage)
+	}
+	if len(filtered.Stages) == 0 {
+		return fmt.Errorf("no valid stages selected")
+	}
+	effectiveTmpl := filtered
 
 	pipeline := &db.Pipeline{
 		CorrelationID:     correlationID,

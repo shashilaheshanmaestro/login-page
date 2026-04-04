@@ -203,8 +203,15 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 
 	prompt := o.buildPrompt(ctx, run, stageIndex)
 
+	// Look up per-agent model from DB; fall back to opencode's default if not found
+	args := []string{"run", "--format", "json"}
+	if agentCfg, err := o.repo.GetAgent(ctx, stageDef.AgentID); err == nil && agentCfg.Model != "" {
+		args = append(args, "--model", agentCfg.Model)
+	}
+	args = append(args, prompt)
+
 	// Run opencode with --format json for real-time structured streaming
-	cmd := exec.CommandContext(ctx, "opencode", "run", "--format", "json", prompt)
+	cmd := exec.CommandContext(ctx, "opencode", args...)
 	cmd.Dir = run.Dir
 
 	stdout, err := cmd.StdoutPipe()

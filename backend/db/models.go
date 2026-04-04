@@ -113,6 +113,21 @@ type Event struct {
 	TotalDurationMs *int64             `bson:"totalDurationMs,omitempty" json:"totalDurationMs,omitempty"`
 }
 
+// AgentConfig stores configurable agent definitions in the database
+type AgentConfig struct {
+	ID          primitive.ObjectID `bson:"_id,omitempty" json:"id"`
+	AgentID     string             `bson:"agentId" json:"agentId"`
+	Role        string             `bson:"role" json:"role"`
+	Model       string             `bson:"model" json:"model"`
+	Description string             `bson:"description" json:"description"`
+	Required    bool               `bson:"required" json:"required"` // always included, cannot be disabled
+	Enabled     bool               `bson:"enabled" json:"enabled"`   // globally enabled/disabled
+	Order       int                `bson:"order" json:"order"`       // display/execution order
+	TierAccess  []string           `bson:"tierAccess" json:"tierAccess"`
+	CreatedAt   time.Time          `bson:"createdAt" json:"createdAt"`
+	UpdatedAt   time.Time          `bson:"updatedAt" json:"updatedAt"`
+}
+
 // AgentOutput stores the full output content from a stage
 type AgentOutput struct {
 	ID            primitive.ObjectID `bson:"_id,omitempty" json:"id"`

@@ -323,7 +323,18 @@ func (h *PipelineHandler) Classify(w http.ResponseWriter, r *http.Request) {
 
 	tmpl := pipelines.GetTemplate(result.Pipeline)
 
-	// If LLM returned recommended stages, use those; otherwise use all template stages
+	// Load which agents are enabled in the database
+	agentConfigs, err := h.repo.ListAgents(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to load agent configs"})
+		return
+	}
+	enabledInDB := make(map[string]bool, len(agentConfigs))
+	for _, a := range agentConfigs {
+		enabledInDB[a.AgentID] = a.Enabled
+	}
+
+	// If LLM returned recommended stages, use those; otherwise default all to enabled
 	recommendedSet := make(map[string]bool)
 	if len(result.Stages) > 0 {
 		for _, s := range result.Stages {
@@ -331,17 +342,21 @@ func (h *PipelineHandler) Classify(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	stages := make([]map[string]interface{}, len(tmpl.Stages))
-	for i, s := range tmpl.Stages {
+	// Only include stages whose agent is enabled in the DB
+	var stages []map[string]interface{}
+	for _, s := range tmpl.Stages {
+		if !enabledInDB[s.AgentID] {
+			continue // agent disabled — omit from response entirely
+		}
 		enabled := true
 		if len(recommendedSet) > 0 {
 			enabled = recommendedSet[s.AgentID]
 		}
-		stages[i] = map[string]interface{}{
+		stages = append(stages, map[string]interface{}{
 			"name":    s.Name,
 			"agentId": s.AgentID,
 			"enabled": enabled,
-		}
+		})
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{

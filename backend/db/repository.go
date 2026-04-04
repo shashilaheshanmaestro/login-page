@@ -231,6 +231,65 @@ func (r *Repository) SaveAgentOutput(ctx context.Context, ao *AgentOutput) error
 	return nil
 }
 
+// ── Agents ──
+
+func (r *Repository) ListAgents(ctx context.Context) ([]AgentConfig, error) {
+	cursor, err := r.db.Agents.Find(ctx, bson.M{}, options.Find().SetSort(bson.D{{Key: "order", Value: 1}}))
+	if err != nil {
+		return nil, err
+	}
+	var agents []AgentConfig
+	if err := cursor.All(ctx, &agents); err != nil {
+		return nil, err
+	}
+	return agents, nil
+}
+
+func (r *Repository) GetAgent(ctx context.Context, agentID string) (*AgentConfig, error) {
+	var a AgentConfig
+	err := r.db.Agents.FindOne(ctx, bson.M{"agentId": agentID}).Decode(&a)
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+func (r *Repository) UpsertAgent(ctx context.Context, a *AgentConfig) error {
+	now := time.Now()
+	a.UpdatedAt = now
+	filter := bson.M{"agentId": a.AgentID}
+	update := bson.M{
+		"$set": bson.M{
+			"agentId":     a.AgentID,
+			"role":        a.Role,
+			"model":       a.Model,
+			"description": a.Description,
+			"required":    a.Required,
+			"enabled":     a.Enabled,
+			"order":       a.Order,
+			"tierAccess":  a.TierAccess,
+			"updatedAt":   now,
+		},
+		"$setOnInsert": bson.M{"createdAt": now},
+	}
+	opts := options.Update().SetUpsert(true)
+	_, err := r.db.Agents.UpdateOne(ctx, filter, update, opts)
+	return err
+}
+
+func (r *Repository) UpdateAgent(ctx context.Context, agentID string, update bson.M) error {
+	update["updatedAt"] = time.Now()
+	_, err := r.db.Agents.UpdateOne(ctx,
+		bson.M{"agentId": agentID},
+		bson.M{"$set": update},
+	)
+	return err
+}
+
+func (r *Repository) CountAgents(ctx context.Context) (int64, error) {
+	return r.db.Agents.CountDocuments(ctx, bson.M{})
+}
+
 // ── Stats ──
 
 // GetLastSequenceNumber returns the highest sequence number stored for a pipeline.
