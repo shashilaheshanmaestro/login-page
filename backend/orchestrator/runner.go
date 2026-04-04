@@ -203,10 +203,10 @@ func (o *Orchestrator) runStage(ctx context.Context, run *PipelineRun, stageInde
 
 	prompt := o.buildPrompt(ctx, run, stageIndex)
 
-	// Look up per-agent model from DB; fall back to opencode's default if not found
+	// Look up per-agent model from DB; pass as anthropic/<model> (OpenCode's expected format)
 	args := []string{"run", "--format", "json"}
 	if agentCfg, err := o.repo.GetAgent(ctx, stageDef.AgentID); err == nil && agentCfg.Model != "" {
-		args = append(args, "--model", agentCfg.Model)
+		args = append(args, "--model", "anthropic/"+agentCfg.Model)
 	}
 	args = append(args, prompt)
 

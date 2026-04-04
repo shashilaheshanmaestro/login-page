@@ -70,6 +70,11 @@ func (o *Orchestrator) StartPipeline(ctx context.Context, customerID, tier, corr
 	}
 	effectiveTmpl := filtered
 
+	effectiveAgentIDs := make([]string, len(effectiveTmpl.Stages))
+	for i, s := range effectiveTmpl.Stages {
+		effectiveAgentIDs[i] = s.AgentID
+	}
+
 	pipeline := &db.Pipeline{
 		CorrelationID:     correlationID,
 		CustomerID:        customerID,
@@ -81,6 +86,7 @@ func (o *Orchestrator) StartPipeline(ctx context.Context, customerID, tier, corr
 		TotalStages:       len(effectiveTmpl.Stages),
 		GitBranch:         fmt.Sprintf("opencode/%s", correlationID),
 		IsExistingProject: isExistingProject,
+		EffectiveStages:   effectiveAgentIDs,
 	}
 
 	if err := o.repo.CreatePipeline(ctx, pipeline); err != nil {

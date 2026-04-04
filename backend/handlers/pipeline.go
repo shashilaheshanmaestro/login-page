@@ -176,25 +176,66 @@ func (h *PipelineHandler) Status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tmpl := pipelines.GetTemplate(pipeline.PipelineTemplate)
-	stages, _ := h.repo.GetStagesByCorrelation(r.Context(), correlationID)
+	dbStages, _ := h.repo.GetStagesByCorrelation(r.Context(), correlationID)
 
-	stageInfos := make([]map[string]interface{}, len(tmpl.Stages))
-	for i, s := range tmpl.Stages {
-		info := map[string]interface{}{
-			"index":  i,
-			"name":   s.Name,
-			"agent":  s.AgentID,
-			"status": "pending",
+	// Index DB stages by their position for quick lookup
+	dbByIndex := make(map[int]db.Stage, len(dbStages))
+	for _, s := range dbStages {
+		dbByIndex[s.StageIndex] = s
+	}
+
+	// Build agentID→display name from the template (best effort)
+	tmpl := pipelines.GetTemplate(pipeline.PipelineTemplate)
+	agentName := make(map[string]string)
+	if tmpl != nil {
+		for _, s := range tmpl.Stages {
+			agentName[s.AgentID] = s.Name
 		}
-		for _, dbStage := range stages {
-			if dbStage.StageIndex == i {
-				info["status"] = dbStage.Status
-				info["durationMs"] = dbStage.DurationMs
-				break
+	}
+
+	// Use the pipeline's stored effective stage list (agentIDs in order).
+	// This reflects exactly which agents were enabled when the pipeline started.
+	var stageInfos []map[string]interface{}
+
+	if len(pipeline.EffectiveStages) > 0 {
+		for i, agentID := range pipeline.EffectiveStages {
+			name := agentName[agentID]
+			if name == "" {
+				name = agentID
 			}
+			info := map[string]interface{}{
+				"index":  i,
+				"name":   name,
+				"agent":  agentID,
+				"status": "pending",
+			}
+			if s, ok := dbByIndex[i]; ok {
+				info["name"] = s.StageName
+				info["status"] = s.Status
+				info["durationMs"] = s.DurationMs
+				info["cost"] = s.Cost
+				info["totalTokens"] = s.TotalTokens
+				info["inputTokens"] = s.InputTokens
+				info["outputTokens"] = s.OutputTokens
+			}
+			stageInfos = append(stageInfos, info)
 		}
-		stageInfos[i] = info
+	} else if tmpl != nil {
+		// Fallback for older pipelines without EffectiveStages
+		stageInfos = make([]map[string]interface{}, len(tmpl.Stages))
+		for i, s := range tmpl.Stages {
+			info := map[string]interface{}{
+				"index":  i,
+				"name":   s.Name,
+				"agent":  s.AgentID,
+				"status": "pending",
+			}
+			if dbS, ok := dbByIndex[i]; ok {
+				info["status"] = dbS.Status
+				info["durationMs"] = dbS.DurationMs
+			}
+			stageInfos[i] = info
+		}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{

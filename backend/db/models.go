@@ -54,6 +54,7 @@ type Pipeline struct {
 	LinearTasks       string             `bson:"linearTasks,omitempty" json:"linearTasks,omitempty"`
 	DeployUrl         string             `bson:"deployUrl,omitempty" json:"deployUrl,omitempty"`
 	ContextNotes      []string           `bson:"contextNotes,omitempty" json:"contextNotes,omitempty"`
+	EffectiveStages   []string           `bson:"effectiveStages,omitempty" json:"effectiveStages,omitempty"` // ordered agentIDs actually running
 	IsExistingProject bool               `bson:"isExistingProject,omitempty" json:"isExistingProject,omitempty"`
 	// Aggregate token usage and cost across all stages
 	TotalCost    float64 `bson:"totalCost,omitempty" json:"totalCost,omitempty"`
